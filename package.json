@@ -1,0 +1,24 @@
+{
+  "name": "concurrent-systems-ca2-thiago2022161",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CCT-Dublin/concurrent-systems-ca2-Thiago2022161.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/CCT-Dublin/concurrent-systems-ca2-Thiago2022161/issues"
+  },
+  "homepage": "https://github.com/CCT-Dublin/concurrent-systems-ca2-Thiago2022161#readme",
+  "description": "",
+  "dependencies": {
+    "express": "^5.1.0",
+    "ws": "^8.18.2"
+  }
+}
