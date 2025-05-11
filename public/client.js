@@ -1,10 +1,10 @@
 const GRID_SIZE = 10;
-const PLAYER1_ID = 'player1';
+const PLAYER1_ID = 'player1'; 
 const PLAYER2_ID = 'player2'; 
 
-const PLAYER_VISUAL_IDENTITIES = { 
-    [PLAYER1_ID]: { name: "one", uiTextClass: 'player1-text-style', cellBgClass: 'occupied-by-player1', monsterTextClass: 'monster-text-player1', edgeZoneClass: 'player1-edge-zone' },
-    [PLAYER2_ID]: { name: "two", uiTextClass: 'player2-text-style', cellBgClass: 'occupied-by-player2', monsterTextClass: 'monster-text-player2', edgeZoneClass: 'player2-edge-zone' },
+const PLAYER_VISUAL_IDENTITIES = {
+    [PLAYER1_ID]: { name: "One", uiTextClass: 'player1-text-style', cellBgClass: 'occupied-by-player1', monsterTextClass: 'monster-text-player1', edgeZoneClass: 'player1-edge-zone' },
+    [PLAYER2_ID]: { name: "Two", uiTextClass: 'player2-text-style', cellBgClass: 'occupied-by-player2', monsterTextClass: 'monster-text-player2', edgeZoneClass: 'player2-edge-zone' },
 };
 const MONSTER_EMOJIS = {
     vampire: '🧛',
@@ -12,6 +12,7 @@ const MONSTER_EMOJIS = {
     ghost: '👻'
 };
 const MONSTER_MAX_MOVEMENT_RANGE = 3; 
+const INITIAL_MONSTERS_PER_PLAYER = 10; 
 
 const PLAYER_EDGES = { 
     [PLAYER1_ID]: { type: 'row', index: 0 }, 
@@ -25,10 +26,12 @@ let boardState = Array(GRID_SIZE).fill(null).map(() => Array(GRID_SIZE).fill(nul
 let monsters = {}; 
 let nextMonsterIdCounter = 0; 
 let playerStats = { 
-    [PLAYER1_ID]: { monstersOnBoard: 0, removedCount: 0, monstersMovedThisTurn: 0, maxMonstersToMove: 5 },
-    [PLAYER2_ID]: { monstersOnBoard: 0, removedCount: 0, monstersMovedThisTurn: 0, maxMonstersToMove: 5 },
+    [PLAYER1_ID]: { monstersOnBoard: 0, removedCount: 0, monstersMovedThisTurn: 0, maxMonstersToMove: 5, setupComplete: false },
+    [PLAYER2_ID]: { monstersOnBoard: 0, removedCount: 0, monstersMovedThisTurn: 0, maxMonstersToMove: 5, setupComplete: false },
 };
 let placementMode = false;
+let allPlayersSetupComplete = false; 
+
 
 const gameBoard = document.getElementById('game-board');
 const turnInfo = document.getElementById('turn-info');
@@ -36,6 +39,7 @@ const p1MonstersEl = document.getElementById('p1-monsters');
 const p1RemovedEl = document.getElementById('p1-removed');
 const p2MonstersEl = document.getElementById('p2-monsters');
 const p2RemovedEl = document.getElementById('p2-removed');
+
 const gameLog = document.getElementById('game-log');
 const monsterTypeButtons = [
     document.getElementById('vampire-btn'),
@@ -52,15 +56,30 @@ const socket = {
         console.log(`Socket EMIT: ${event}`, data);
         if (event === 'placeMonsterRequest') {
             if (isPlacementOnEdge(data.playerId, data.x, data.y) && !boardState[data.y][data.x]) {
+                if (!playerStats[data.playerId].setupComplete && playerStats[data.playerId].monstersOnBoard >= INITIAL_MONSTERS_PER_PLAYER) {
+                    showMessage(`You have already placed your ${INITIAL_MONSTERS_PER_PLAYER} initial monsters. End your turn.`);
+                    return;
+                }
+
                 const newMonster = {
                     id: `m${nextMonsterIdCounter++}`, type: data.type, x: data.x, y: data.y, owner: data.playerId,
-                    hasMovedThisTurn: true, movementRange: MONSTER_MAX_MOVEMENT_RANGE
+                    hasMovedThisTurn: true, 
+                    movementRange: MONSTER_MAX_MOVEMENT_RANGE
                 };
                 boardState[data.y][data.x] = newMonster;
                 monsters[newMonster.id] = newMonster;
                 playerStats[data.playerId].monstersOnBoard++;
-                logMessage(`${getPlayerName(data.playerId)} placed a ${data.type} at (${data.x}, ${data.y}).`);
-                clearSelection(); renderBoard(); updatePlayerStatsUI(); updateTurnInfo();
+                logMessage(`${getPlayerName(data.playerId)} placed a ${data.type} at (${data.x}, ${data.y}) (${playerStats[data.playerId].monstersOnBoard}/${INITIAL_MONSTERS_PER_PLAYER} initial).`);
+
+                if (!playerStats[data.playerId].setupComplete && playerStats[data.playerId].monstersOnBoard === INITIAL_MONSTERS_PER_PLAYER) {
+                    playerStats[data.playerId].setupComplete = true;
+                    logMessage(`${getPlayerName(data.playerId)} has completed initial monster placement. Click 'End Turn'.`);
+                    if (Object.values(playerStats).every(p => p.setupComplete)) {
+                        allPlayersSetupComplete = true;
+                        logMessage("All players have completed setup! The mayhem begins!");
+                    }
+                }
+                clearSelection(); renderBoard(); updatePlayerStatsUI(); updateTurnInfo(); updateEndTurnButtonState();
             } else { showMessage("Invalid placement!"); }
         } else if (event === 'moveMonsterRequest') {
             const monsterToMove = monsters[data.monsterId];
@@ -88,14 +107,28 @@ const socket = {
             }
         } else if (event === 'endTurnRequest') {
             logMessage(`Turn ended for ${getPlayerName(currentPlayerId)}.`);
+            const justCompletedSetup = !playerStats[currentPlayerId].setupComplete && playerStats[currentPlayerId].monstersOnBoard === INITIAL_MONSTERS_PER_PLAYER;
+            if (justCompletedSetup) { 
+                 playerStats[currentPlayerId].setupComplete = true;
+            }
+
+            const oldPlayerId = currentPlayerId;
             currentPlayerId = (currentPlayerId === PLAYER1_ID) ? PLAYER2_ID : PLAYER1_ID; 
+            allPlayersSetupComplete = Object.values(playerStats).every(p => p.setupComplete);
+
+
             playerStats[currentPlayerId].monstersMovedThisTurn = 0; 
             Object.values(monsters).forEach(m => { if (m.owner === currentPlayerId) m.hasMovedThisTurn = false; });
+
             updateTurnInfo(); clearSelection(); renderBoard(); updateEndTurnButtonState();
-            logMessage(`It's now ${getPlayerName(currentPlayerId)}'s turn.`);
+            if (allPlayersSetupComplete && playerStats[oldPlayerId].setupComplete) {
+                 logMessage(`It's now ${getPlayerName(currentPlayerId)}'s turn to move monsters.`);
+            } else if (!playerStats[currentPlayerId].setupComplete) {
+                 logMessage(`It's ${getPlayerName(currentPlayerId)}'s turn to place initial monsters.`);
+            }
         }
     },
-    on: (event, callback) => { console.log(`Socket ON: ${event}`); }
+    on: (event, callback) => { console.log(`Socket ON: ${event}`); } 
 };
 
 function getPlayerName(pId) {
@@ -208,14 +241,26 @@ function updatePlayerStatsUI() {
 function updateTurnInfo() {
     const playerVisuals = PLAYER_VISUAL_IDENTITIES[currentPlayerId];
     const playerName = playerVisuals ? `Player ${playerVisuals.name}` : "Unknown Player";
-    turnInfo.textContent = `${playerName}'s Turn (${playerStats[currentPlayerId].monstersMovedThisTurn}/${playerStats[currentPlayerId].maxMonstersToMove} monsters moved)`;
+    let turnMessage = `${playerName}'s Turn`;
+
+    if (!playerStats[currentPlayerId].setupComplete) {
+        turnMessage += ` (Setup: ${playerStats[currentPlayerId].monstersOnBoard}/${INITIAL_MONSTERS_PER_PLAYER} monsters placed)`;
+    } else if (allPlayersSetupComplete) { 
+        turnMessage += ` (${playerStats[currentPlayerId].monstersMovedThisTurn}/${playerStats[currentPlayerId].maxMonstersToMove} monsters moved)`;
+    } else { 
+        turnMessage += ` (Initial placement complete. Click 'End Turn'.)`; 
+    }
+    turnInfo.textContent = turnMessage;
     turnInfo.className = `text-center mb-4 text-xl ${playerVisuals?.uiTextClass || ''}`;
 }
 
 function updateEndTurnButtonState() {
-    const canMoveMoreThisTurn = playerStats[currentPlayerId].monstersMovedThisTurn < playerStats[currentPlayerId].maxMonstersToMove;
     monsterTypeButtons.forEach(btn => {
-        btn.disabled = !!selectedMonsterOnBoard;
+        if (!playerStats[currentPlayerId].setupComplete) {
+            btn.disabled = playerStats[currentPlayerId].monstersOnBoard >= INITIAL_MONSTERS_PER_PLAYER || !!selectedMonsterOnBoard;
+        } else {
+            btn.disabled = true;
+        }
     });
 }
 
@@ -231,37 +276,50 @@ function isPlacementOnEdge(pId, x, y) {
 function onCellClick(x, y) {
     const clickedCellContent = boardState[y][x];
 
-    if (placementMode && selectedMonsterType) {
-        if (!isPlacementOnEdge(currentPlayerId, x, y)) {
-            showMessage("You can only place monsters on your starting edge."); return;
+    if (!playerStats[currentPlayerId].setupComplete) {
+        if (placementMode && selectedMonsterType) {
+            if (!isPlacementOnEdge(currentPlayerId, x, y)) {
+                showMessage("You can only place monsters on your starting edge during setup."); return;
+            }
+            if (clickedCellContent) {
+                showMessage("This square is already occupied!"); return;
+            }
+            if (playerStats[currentPlayerId].monstersOnBoard >= INITIAL_MONSTERS_PER_PLAYER) {
+                showMessage(`You have already placed your ${INITIAL_MONSTERS_PER_PLAYER} initial monsters. Click 'End Turn'.`); return;
+            }
+            socket.emit('placeMonsterRequest', { type: selectedMonsterType, x, y, playerId: currentPlayerId });
+        } else if (!selectedMonsterType) {
+            showMessage("Select a monster type to place.");
         }
-        if (clickedCellContent) {
-            showMessage("This square is already occupied!"); return;
-        }
-        socket.emit('placeMonsterRequest', { type: selectedMonsterType, x, y, playerId: currentPlayerId });
-    } else if (clickedCellContent && clickedCellContent.owner === currentPlayerId) {
-        if (clickedCellContent.hasMovedThisTurn) {
-            showMessage("This monster has already moved or was just placed this turn."); return;
-        }
-        if (playerStats[currentPlayerId].monstersMovedThisTurn >= playerStats[currentPlayerId].maxMonstersToMove) {
-            showMessage(`Move limit reached for this turn (${playerStats[currentPlayerId].maxMonstersToMove} monsters). Select 'End Turn'.`); return;
-        }
-        selectedMonsterOnBoard = clickedCellContent;
-        placementMode = false;
-        monsterTypeButtons.forEach(btn => btn.classList.remove('selected-type'));
-        logMessage(`Selected ${selectedMonsterOnBoard.type} at (${x},${y}). Highlighting valid moves.`);
-        renderBoard();
-    } else if (selectedMonsterOnBoard) {
-        if (playerStats[currentPlayerId].monstersMovedThisTurn >= playerStats[currentPlayerId].maxMonstersToMove) {
-            showMessage(`Move limit reached for this turn. Click 'End Turn'.`);
-            clearSelection(); return;
-        }
-        if (isValidMove(selectedMonsterOnBoard, x, y)) {
-            socket.emit('moveMonsterRequest', { monsterId: selectedMonsterOnBoard.id, newX: x, newY: y });
+    } else if (allPlayersSetupComplete) { 
+        if (clickedCellContent && clickedCellContent.owner === currentPlayerId) { 
+            if (clickedCellContent.hasMovedThisTurn) {
+                showMessage("This monster has already moved or was just placed this turn."); return;
+            }
+            if (playerStats[currentPlayerId].monstersMovedThisTurn >= playerStats[currentPlayerId].maxMonstersToMove) {
+                showMessage(`Move limit reached for this turn (${playerStats[currentPlayerId].maxMonstersToMove} monsters). Select 'End Turn'.`); return;
+            }
+            selectedMonsterOnBoard = clickedCellContent;
+            placementMode = false;
+            monsterTypeButtons.forEach(btn => btn.classList.remove('selected-type'));
+            logMessage(`Selected ${selectedMonsterOnBoard.type} at (${x},${y}). Highlighting valid moves.`);
+            renderBoard();
+        } else if (selectedMonsterOnBoard) {
+            if (playerStats[currentPlayerId].monstersMovedThisTurn >= playerStats[currentPlayerId].maxMonstersToMove) {
+                showMessage(`Move limit reached for this turn. Click 'End Turn'.`);
+                clearSelection(); return;
+            }
+            if (isValidMove(selectedMonsterOnBoard, x, y)) {
+                socket.emit('moveMonsterRequest', { monsterId: selectedMonsterOnBoard.id, newX: x, newY: y });
+            } else {
+                showMessage("Invalid move for the selected monster.");
+            }
         } else {
-            showMessage("Invalid move for the selected monster.");
+            clearSelection();
+            monsterTypeButtons.forEach(btn => btn.disabled = true);
         }
-    } else {
+    } else { 
+        showMessage(`Your initial placement is complete. Please click 'End Turn' to allow the next player to set up.`);
         clearSelection();
     }
     updateEndTurnButtonState();
@@ -270,6 +328,8 @@ function onCellClick(x, y) {
 
 function isValidMove(monster, targetX, targetY) {
     if (!monster || monster.hasMovedThisTurn) return false;
+    if (!allPlayersSetupComplete) return false;
+
 
     const dx = Math.abs(targetX - monster.x);
     const dy = Math.abs(targetY - monster.y);
@@ -299,7 +359,7 @@ function isValidMove(monster, targetX, targetY) {
         return true;
     }
 
-    if (dx === dy && dx >= 1 && dx <= 2) {
+    if (dx === dy && dx >= 1 && dx <= 2) { 
         if (dx === 2) {
             const midX = monster.x + Math.sign(targetX - monster.x);
             const midY = monster.y + Math.sign(targetY - monster.y);
@@ -313,6 +373,11 @@ function isValidMove(monster, targetX, targetY) {
 }
 
 function handleCombatSimulation(attacker, defender) {
+    if (!allPlayersSetupComplete) {
+        logMessage("Combat attempted before all players completed setup. This should not happen.");
+        return;
+    }
+
     logMessage(`Combat! ${attacker.type} (${getPlayerName(attacker.owner)}) vs ${defender.type} (${getPlayerName(defender.owner)}) at (${defender.x}, ${defender.y})`);
     let attackerRemoved = false;
     let defenderRemoved = false;
@@ -364,6 +429,8 @@ function handleCombatSimulation(attacker, defender) {
 }
 
 function checkWinCondition() {
+    if (!allPlayersSetupComplete) return;
+
     const activePlayers = Object.keys(playerStats).filter(pId => playerStats[pId] && playerStats[pId].removedCount < 10);
     if (activePlayers.length === 1) {
         showMessage(`${getPlayerName(activePlayers[0])} WINS! All other players eliminated.`);
@@ -383,26 +450,39 @@ function disableGameControls() {
 monsterTypeButtons.forEach(button => {
     button.addEventListener('click', () => {
         if (selectedMonsterOnBoard) clearSelection();
-        const type = button.dataset.type;
-        if (selectedMonsterType === type) {
-            selectedMonsterType = null; placementMode = false; button.classList.remove('selected-type');
+        
+        if (!playerStats[currentPlayerId].setupComplete && playerStats[currentPlayerId].monstersOnBoard < INITIAL_MONSTERS_PER_PLAYER) {
+            const type = button.dataset.type;
+            if (selectedMonsterType === type) {
+                selectedMonsterType = null; placementMode = false; button.classList.remove('selected-type');
+            } else {
+                selectedMonsterType = type; placementMode = true;
+                monsterTypeButtons.forEach(btn => btn.classList.remove('selected-type'));
+                button.classList.add('selected-type');
+                logMessage(`Selected ${type} for placement. Click on your edge to place.`);
+            }
+        } else if (playerStats[currentPlayerId].setupComplete && !allPlayersSetupComplete) {
+             showMessage("Your initial placement is complete. Click 'End Turn' to allow the next player to set up.");
+        } else if (playerStats[currentPlayerId].setupComplete && allPlayersSetupComplete) {
+            showMessage("Initial monster placement is complete for all players. You can now only move monsters.");
         } else {
-            selectedMonsterType = type; placementMode = true;
-            monsterTypeButtons.forEach(btn => btn.classList.remove('selected-type'));
-            button.classList.add('selected-type');
-            logMessage(`Selected ${type} for placement. Click on your edge to place.`);
+             showMessage(`You have placed your ${INITIAL_MONSTERS_PER_PLAYER} initial monsters. Click 'End Turn'.`);
         }
         updateEndTurnButtonState();
     });
 });
 
 endTurnBtn.addEventListener('click', () => {
+    if (!playerStats[currentPlayerId].setupComplete && playerStats[currentPlayerId].monstersOnBoard < INITIAL_MONSTERS_PER_PLAYER) {
+        showMessage(`You must place ${INITIAL_MONSTERS_PER_PLAYER} monsters. You have placed ${playerStats[currentPlayerId].monstersOnBoard}.`);
+        return;
+    }
     socket.emit('endTurnRequest', { playerId: currentPlayerId });
 });
 
 document.addEventListener('DOMContentLoaded', () => {
     initializeBoard();
-    logMessage(`Welcome to Monster Mayhem! ${getPlayerName(PLAYER1_ID)}, it's your turn.`);
+    logMessage(`Welcome to Monster Mayhem! ${getPlayerName(PLAYER1_ID)}, place your ${INITIAL_MONSTERS_PER_PLAYER} initial monsters.`);
 });
 
 // AI-Assisted Development Notice:
