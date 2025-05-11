@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monster Mayhem</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen p-4">
+
+    <h1 class="text-4xl mb-6 text-center">Monster Mayhem</h1>
+
+    <div id="game-container" class="w-full max-w-4xl">
+        <div class="player-info-container flex justify-between mb-4 gap-4">
+            <div id="player1-info" class="player-info flex-1">
+                <h2 class="text-xl player1-text">Player 1</h2>
+                <p>Monsters on board: <span id="p1-monsters">0</span></p>
+                <p>Monsters removed: <span id="p1-removed">0</span></p>
+            </div>
+            <div id="player2-info" class="player-info flex-1">
+                <h2 class="text-xl player2-text">Player 2</h2>
+                <p>Monsters on board: <span id="p2-monsters">0</span></p>
+                <p>Monsters removed: <span id="p2-removed">0</span></p>
+            </div>
+            </div>
+
+        <div id="turn-info" class="text-center mb-4 text-xl">
+            Player 1's Turn
+        </div>
+
+        <div id="game-board" class="game-board mx-auto mb-6">
+            </div>
+
+        <div class="controls-container flex flex-col md:flex-row justify-center items-center gap-4 mb-4">
+            <div class="flex gap-2">
+                <button id="vampire-btn" class="monster-btn" data-type="vampire">🧛 Vampire</button>
+                <button id="werewolf-btn" class="monster-btn" data-type="werewolf">🐺 Werewolf</button>
+                <button id="ghost-btn" class="monster-btn" data-type="ghost">👻 Ghost</button>
+            </div>
+            <button id="end-turn-btn" class="monster-btn bg-green-600 hover:bg-green-700 text-white">End Turn</button>
+        </div>
+
+        <div class="w-full max-w-2xl mx-auto">
+            <h3 class="text-lg mb-2 text-center">Game Log</h3>
+            <div id="game-log" class="game-log">
+                <p>Game started. Player 1's turn.</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="message-box" class="message-box hidden">
+        <p id="message-text"></p>
+        <button id="message-ok-btn">OK</button>
+    </div>
+
+    <script src="client.js" defer></script>
+</body>
+</html>
