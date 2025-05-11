@@ -1,11 +1,13 @@
 class Player {
-    constructor(socketId, playerId, edgeDefinition) { 
+    constructor(socketId, playerId, edgeDefinition) {
         this.socketId = socketId; 
-        this.id = playerId;       
+        this.id = playerId;      
         this.monsters = {};       
         this.removedCount = 0;
         this.isEliminated = false;
-        this.edge = edgeDefinition;
+        this.edge = edgeDefinition; 
+        this.monstersMovedThisTurnCount = 0; 
+        this.maxMonstersToMovePerTurn = 5; 
     }
 
     addMonster(monster) {
@@ -24,6 +26,14 @@ class Player {
         this.removedCount++;
     }
 
+    incrementMonstersMovedThisTurn() {
+        this.monstersMovedThisTurnCount++;
+    }
+
+    canMoveMoreMonstersThisTurn() {
+        return this.monstersMovedThisTurnCount < this.maxMonstersToMovePerTurn;
+    }
+
     isOnTheirEdge(x, y) {
         if (!this.edge) return false;
         if (this.edge.type === 'row' && y === this.edge.index) return true;
@@ -31,11 +41,10 @@ class Player {
         return false;
     }
 
-    resetMonstersMoveState() {
+    resetTurnState() {
+        this.monstersMovedThisTurnCount = 0;
         Object.values(this.monsters).forEach(monster => {
-            if (monster && typeof monster.hasMovedThisTurn !== 'undefined') {
-                 monster.hasMovedThisTurn = false;
-            }
+            monster.resetMoveState(); 
         });
     }
 
@@ -44,7 +53,9 @@ class Player {
             id: this.id,
             monstersOnBoardCount: this.getMonsterCount(),
             removedCount: this.removedCount,
-            isEliminated: this.isEliminated
+            isEliminated: this.isEliminated,
+            monstersMovedThisTurn: this.monstersMovedThisTurnCount,
+            maxMonstersToMove: this.maxMonstersToMovePerTurn
         };
     }
 }

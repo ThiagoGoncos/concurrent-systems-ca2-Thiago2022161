@@ -6,7 +6,23 @@ class Monster {
         this.x = x;
         this.y = y;
         this.hasMovedThisTurn = false; 
+        this.movementRange = 3;
     }
+
+    setMovedThisTurn(moved) {
+        this.hasMovedThisTurn = moved;
+    }
+
+    resetMoveState() {
+        this.hasMovedThisTurn = false;
+    }
+
+    setPosition(newX, newY) {
+        this.x = newX;
+        this.y = newY;
+    }
+
+}
 
 // AI-Assisted Development Notice:
 // The initial core game logic and fundamental functionalities within this file
@@ -17,5 +33,3 @@ class Monster {
 // or other non-core game features, may have been developed independently
 // and are not covered by this initial notice unless specified otherwise
 // for those particular changes.
-
-}
