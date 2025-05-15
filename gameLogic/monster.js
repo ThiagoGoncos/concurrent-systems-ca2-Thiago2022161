@@ -1,12 +1,12 @@
 class Monster {
     constructor(id, type, ownerId, x, y) {
-        this.id = id; 
-        this.type = type; 
+        this.id = id;
+        this.type = type;
         this.ownerId = ownerId; 
         this.x = x;
         this.y = y;
         this.hasMovedThisTurn = false;
-        this.movementRange = 3; 
+        this.movementRange = 3;
     }
 
     setPosition(newX, newY) {
@@ -22,14 +22,13 @@ class Monster {
         this.hasMovedThisTurn = false;
     }
 
-    getPublicData() {
+    getPublicData() { 
         return {
             id: this.id,
             type: this.type,
-            ownerId: this.ownerId,
+            owner: this.ownerId, 
             x: this.x,
             y: this.y,
-            hasMovedThisTurn: this.hasMovedThisTurn
         };
     }
 }

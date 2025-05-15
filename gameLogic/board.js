@@ -1,7 +1,7 @@
 class Board {
     constructor(size) {
         this.size = size;
-        this.grid = []; 
+        this.grid = [];
         this.initialize();
     }
 
@@ -13,39 +13,42 @@ class Board {
         if (this.isValidCoordinate(x, y)) {
             return this.grid[y][x];
         }
-        return null; 
+        return null;
     }
 
-    setMonsterAt(x, y, monster) {
+    setMonsterAt(x, y, monsterInstance) {
         if (this.isValidCoordinate(x, y)) {
-            this.grid[y][x] = monster;
-            if (monster && typeof monster.setPosition === 'function') {
-                monster.setPosition(x,y); 
+            this.grid[y][x] = monsterInstance; 
+            if (monsterInstance && typeof monsterInstance.setPosition === 'function') {
+                monsterInstance.setPosition(x, y);
             }
             return true;
         }
-        return false; 
+        return false;
     }
 
     removeMonsterAt(x, y) {
         if (this.isValidCoordinate(x, y)) {
             const monster = this.grid[y][x];
             this.grid[y][x] = null;
-            return monster;
+            return monster; 
         }
         return null;
     }
 
     moveMonster(oldX, oldY, newX, newY) {
         if (!this.isValidCoordinate(oldX, oldY) || !this.isValidCoordinate(newX, newY)) {
-            return false; 
+            console.warn("Invalid coordinates for moveMonster.");
+            return false;
         }
         const monsterToMove = this.getMonsterAt(oldX, oldY);
         if (!monsterToMove) {
+            console.warn(`No monster at (${oldX},${oldY}) to move.`);
             return false;
         }
-        this.grid[oldY][oldX] = null; 
-        this.setMonsterAt(newX, newY, monsterToMove); 
+        this.grid[oldY][oldX] = null;
+        this.setMonsterAt(newX, newY, monsterToMove);
+
         return true;
     }
 
@@ -55,8 +58,12 @@ class Board {
 
     getGridState() {
         return this.grid.map(row =>
-            row.map(monster =>
-                monster ? { type: monster.type, owner: monster.ownerId, id: monster.id } : null
+            row.map(monsterInstance =>
+                monsterInstance ? {
+                    id: monsterInstance.id,
+                    type: monsterInstance.type,
+                    owner: monsterInstance.ownerId 
+                } : null
             )
         );
     }

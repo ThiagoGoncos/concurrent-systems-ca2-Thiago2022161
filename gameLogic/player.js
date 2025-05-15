@@ -1,18 +1,16 @@
-const Monster = require('./monster'); 
-
 class Player {
     constructor(socketId, playerId, edgeDefinition) { 
-        this.socketId = socketId;      
-        this.id = playerId;            
-        this.username = playerId;      
-        this.monsters = {};            
+        this.socketId = socketId;
+        this.id = playerId; 
+        this.username = playerId;
+        this.monsters = {}; 
         this.removedCount = 0;
         this.isEliminated = false;
-        this.edge = edgeDefinition;    
+        this.edge = edgeDefinition; 
         this.monstersMovedThisTurnCount = 0;
         this.maxMonstersToMovePerTurn = 5;
         this.setupComplete = false;
-        this.nextMonsterIdSuffix = 0; 
+        this.nextMonsterIdSuffix = 0;
     }
 
     generateMonsterId() {
@@ -24,15 +22,15 @@ class Player {
         if (monsterInstance && monsterInstance.id) {
             this.monsters[monsterInstance.id] = monsterInstance;
         } else {
-            console.error("Attempted to add invalid monster instance for player:", this.id);
+            console.error(`Attempted to add invalid monster to player ${this.id}`);
         }
     }
 
     removeMonster(monsterId) {
         if (this.monsters[monsterId]) {
-            const removedMonster = this.monsters[monsterId];
+            const removed = this.monsters[monsterId];
             delete this.monsters[monsterId];
-            return removedMonster; 
+            return removed;
         }
         return null;
     }
@@ -62,9 +60,7 @@ class Player {
 
     isOnTheirEdge(x, y) {
         if (!this.edge) return false;
-        if (this.edge.type === 'row' && y === this.edge.index) return true;
-        if (this.edge.type === 'column' && x === this.edge.index) return true;
-        return false;
+        return (this.edge.type === 'row' && y === this.edge.index) || (this.edge.type === 'column' && x === this.edge.index);
     }
 
     resetTurnState() {
@@ -80,14 +76,13 @@ class Player {
         return {
             id: this.id, 
             username: this.username,
-            socketId: this.socketId, 
             monstersOnBoardCount: this.getMonsterCount(),
             removedCount: this.removedCount,
             isEliminated: this.isEliminated,
             monstersMovedThisTurn: this.monstersMovedThisTurnCount,
             maxMonstersToMove: this.maxMonstersToMovePerTurn,
             setupComplete: this.setupComplete,
-            edge: this.edge 
+            edge: this.edge
         };
     }
 }
