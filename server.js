@@ -1,39 +1,82 @@
 const express = require('express');
 const http = require('http');
 const socketIo = require('socket.io');
+const path = require('path'); 
 
 const PORT = process.env.PORT || 3000;
 
 const app = express();
 const server = http.createServer(app);
-const io = socketIo(server);
+const io = socketIo(server, {
+    cors: {
+        origin: "*", 
+        methods: ["GET", "POST"]
+    }
+});
+
+let totalGamesPlayed = 0;
+let playerStats = {};
+let connectedUsers = {};
+
+app.use(express.static(path.join(__dirname)));
 
 io.on('connection', (socket) => {
-    console.log(`New player connected: ${socket.id}`);
-    socket.on('placeMonsterRequest', (data) => {
-        console.log('Monster placement request received:', data);
-        socket.emit('gameStateUpdate_placeholder', { message: `Server received placeMonster for ${data.type}`});
+    console.log(`New client connected: ${socket.id}`);
+
+    socket.on('registerUser', (data) => {
+        const username = data.username;
+        if (!username || username.trim() === "") {
+            socket.emit('registrationError', { message: "Username cannot be empty." });
+            console.log(`Registration failed for ${socket.id}: Empty username.`);
+            return;
+        }
+
+        console.log(`Player '${username}' (Socket ID: ${socket.id}) attempting to register.`);
+
+        socket.username = username; 
+        connectedUsers[socket.id] = username;
+
+        if (!playerStats[username]) {
+            playerStats[username] = {
+                wins: 0,
+                losses: 0,
+                gamesPlayed: 0,
+                socketId: socket.id, 
+            };
+            console.log(`New player registered: ${username}. Initializing stats.`);
+        } else {
+            playerStats[username].socketId = socket.id; 
+            console.log(`Player ${username} reconnected or opened new session. Updated socketId.`);
+        }
+
+        socket.emit('initialStats', {
+            totalGames: totalGamesPlayed,
+            userStats: { 
+                wins: playerStats[username].wins,
+                losses: playerStats[username].losses,
+                gamesPlayed: playerStats[username].gamesPlayed,
+            },
+            username: username,
+        });
+
+        console.log(`Player '${username}' (ID: ${socket.id}) successfully registered and received initial stats.`);
     });
 
-    socket.on('moveMonsterRequest', (data) => {
-        console.log('Monster move request received:', data);
-        socket.emit('gameStateUpdate_placeholder', { message: `Server received moveMonster for ${data.monsterId}`});
-    });
-
-    socket.on('endTurnRequest', (data) => {
-        console.log('End turn request received:', data);
-        const nextPlayerId = data.playerId === 'player1' ? 'player2' : 'player1';
-        io.emit('playerTurn_placeholder', { playerId: nextPlayerId, message: `Server: It's ${nextPlayerId}'s turn` });
-    });
-
-
-    socket.on('disconnect', () => {
-        console.log(`Player disconnected: ${socket.id}`);
+    socket.on('disconnect', (reason) => {
+        const username = connectedUsers[socket.id];
+        if (username) {
+            console.log(`Player '${username}' (ID: ${socket.id}) disconnected. Reason: ${reason}`);
+            if (playerStats[username] && playerStats[username].socketId === socket.id) {
+                playerStats[username].socketId = null; 
+                console.log(`Socket ID for ${username} cleared.`);
+            }
+            delete connectedUsers[socket.id]; 
+        } else {
+            console.log(`Client ${socket.id} disconnected (was not registered or already cleaned up). Reason: ${reason}`);
+        }
     });
 });
-
 
 server.listen(PORT, () => {
-    console.log(`Monster Mayhem server running on port ${PORT}`);
+    console.log(`Monster Mayhem server running on http://localhost:${PORT}`);
 });
-
