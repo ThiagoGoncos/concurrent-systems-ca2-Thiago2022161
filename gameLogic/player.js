@@ -1,21 +1,29 @@
 class Player {
-    constructor(socketId, playerId, edgeDefinition) {
-        this.socketId = socketId; 
-        this.id = playerId;      
-        this.monsters = {};       
+    constructor(socketId, playerId, edgeDefinition) { 
+        this.socketId = socketId;      
+        this.id = playerId;            
+        this.username = playerId;      
+        this.monsters = {};           
         this.removedCount = 0;
         this.isEliminated = false;
-        this.edge = edgeDefinition; 
-        this.monstersMovedThisTurnCount = 0; 
+        this.edge = edgeDefinition;    
+        this.monstersMovedThisTurnCount = 0;
         this.maxMonstersToMovePerTurn = 5; 
+        this.setupComplete = false;        
     }
 
     addMonster(monster) {
-        this.monsters[monster.id] = monster;
+        if (monster && monster.id) {
+            this.monsters[monster.id] = monster;
+        }
     }
 
     removeMonster(monsterId) {
-        delete this.monsters[monsterId];
+        if (this.monsters[monsterId]) {
+            delete this.monsters[monsterId];
+            return true;
+        }
+        return false;
     }
 
     getMonsterCount() {
@@ -24,6 +32,9 @@ class Player {
 
     incrementRemovedCount() {
         this.removedCount++;
+        if (this.removedCount >= 10) { 
+            this.isEliminated = true;
+        }
     }
 
     incrementMonstersMovedThisTurn() {
@@ -37,38 +48,32 @@ class Player {
     isOnTheirEdge(x, y) {
         if (!this.edge) return false;
         if (this.edge.type === 'row' && y === this.edge.index) return true;
-        if (this.edge.type === 'column' && x === this.edge.index) return true;
+        if (this.edge.type === 'column' && x === this.edge.index) return true; 
         return false;
     }
 
     resetTurnState() {
         this.monstersMovedThisTurnCount = 0;
         Object.values(this.monsters).forEach(monster => {
-            monster.resetMoveState(); 
+            if (monster && typeof monster.resetMoveState === 'function') {
+                monster.resetMoveState();
+            }
         });
     }
 
     getPublicData() {
         return {
-            id: this.id,
+            id: this.id, 
+            username: this.username,
             monstersOnBoardCount: this.getMonsterCount(),
             removedCount: this.removedCount,
             isEliminated: this.isEliminated,
             monstersMovedThisTurn: this.monstersMovedThisTurnCount,
-            maxMonstersToMove: this.maxMonstersToMovePerTurn
+            maxMonstersToMove: this.maxMonstersToMovePerTurn,
+            setupComplete: this.setupComplete,
+            edge: this.edge 
         };
     }
 }
 
-module.exports = player;
-
-// AI-Assisted Development Notice:
-// The initial core game logic and fundamental functionalities within this file
-// were developed with the assistance of generative AI (Gemini).
-//
-// Subsequent modifications or extensions, particularly those related to
-// web server implementation, concurrency management,
-// or other non-core game features, may have been developed independently
-// and are not covered by this initial notice unless specified otherwise
-// for those particular changes.
-
+module.exports = Player;
