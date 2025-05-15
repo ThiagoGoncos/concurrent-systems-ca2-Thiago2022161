@@ -1,12 +1,13 @@
 class Player {
-    constructor(socketId, playerId, edgeDefinition) { 
+    constructor(socketId, playerId, edgeDefinition, playerOrder) {
         this.socketId = socketId;
-        this.id = playerId; 
+        this.id = playerId;
         this.username = playerId;
-        this.monsters = {}; 
+        this.monsters = {};
         this.removedCount = 0;
         this.isEliminated = false;
-        this.edge = edgeDefinition; 
+        this.edge = edgeDefinition;
+        this.playerOrder = playerOrder; 
         this.monstersMovedThisTurnCount = 0;
         this.maxMonstersToMovePerTurn = 5;
         this.setupComplete = false;
@@ -15,7 +16,7 @@ class Player {
 
     generateMonsterId() {
         this.nextMonsterIdSuffix++;
-        return `${this.id}_m${this.nextMonsterIdSuffix}`; 
+        return `${this.id}_m${this.nextMonsterIdSuffix}`;
     }
 
     addMonster(monsterInstance) {
@@ -45,7 +46,7 @@ class Player {
 
     incrementRemovedCount() {
         this.removedCount++;
-        if (this.removedCount >= 10) { 
+        if (this.removedCount >= 10) {
             this.isEliminated = true;
         }
     }
@@ -74,7 +75,7 @@ class Player {
 
     getPublicData() {
         return {
-            id: this.id, 
+            id: this.id,
             username: this.username,
             monstersOnBoardCount: this.getMonsterCount(),
             removedCount: this.removedCount,
@@ -82,7 +83,8 @@ class Player {
             monstersMovedThisTurn: this.monstersMovedThisTurnCount,
             maxMonstersToMove: this.maxMonstersToMovePerTurn,
             setupComplete: this.setupComplete,
-            edge: this.edge
+            edge: this.edge,
+            playerOrder: this.playerOrder 
         };
     }
 }
