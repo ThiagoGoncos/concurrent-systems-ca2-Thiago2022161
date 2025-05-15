@@ -10,51 +10,84 @@
 </head>
 <body class="flex flex-col items-center justify-center min-h-screen p-4">
 
-    <h1 class="text-4xl mb-6 text-center page-title">Monster Mayhem</h1>
+    <div id="app-container" class="w-full max-w-4xl">
 
-    <div id="game-container" class="w-full max-w-4xl">
-        <div class="player-info-container flex justify-between mb-4 gap-4">
-            <div id="player1-info" class="player-info flex-1">
-                <h2 class="text-xl player1-text-style">Player 1</h2>
-                <p>Monsters on board: <span id="p1-monsters">0</span></p>
-                <p>Monsters removed: <span id="p1-removed">0</span></p>
-            </div>
-            <div id="player2-info" class="player-info flex-1">
-                <h2 class="text-xl player2-text-style">Player 2</h2>
-                <p>Monsters on board: <span id="p2-monsters">0</span></p>
-                <p>Monsters removed: <span id="p2-removed">0</span></p>
-            </div>
-            </div>
+        <div id="menu-view" class="w-full">
+            <h1 class="text-4xl mb-10 text-center page-title">Monster Mayhem</h1>
 
-        <div id="turn-info" class="text-center mb-4 text-xl">
-            Player 1's Turn
-        </div>
+            <div class="bg-slate-700 p-6 md:p-8 rounded-lg shadow-xl max-w-md mx-auto">
+                <h2 class="text-2xl mb-6 text-center text-slate-200">Join Game</h2>
+                <div class="mb-4">
+                    <label for="username-input" class="block text-sm font-medium text-slate-300 mb-1">Your Username:</label>
+                    <input type="text" id="username-input" name="username" class="mt-1 block w-full px-3 py-2 bg-slate-600 border border-slate-500 rounded-md text-white placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500" placeholder="Ex: PlayerOne">
+                </div>
+                <button id="connect-btn" class="w-full monster-btn bg-green-500 hover:bg-green-600 text-white py-2.5 px-4 rounded-md">Join / Start Game</button>
 
-        <div id="game-board" class="game-board mx-auto mb-6">
-            </div>
-
-        <div class="controls-container flex flex-col md:flex-row justify-center items-center gap-4 mb-4">
-            <div class="flex gap-2">
-                <button id="vampire-btn" class="monster-btn" data-type="vampire">🧛 Vampire</button>
-                <button id="werewolf-btn" class="monster-btn" data-type="werewolf">🐺 Werewolf</button>
-                <button id="ghost-btn" class="monster-btn" data-type="ghost">👻 Ghost</button>
-            </div>
-            <button id="end-turn-btn" class="monster-btn end-turn-button">End Turn</button>
-        </div>
-
-        <div class="w-full max-w-2xl mx-auto">
-            <h3 class="text-lg mb-2 text-center section-title">Game Log</h3>
-            <div id="game-log" class="game-log">
-                <p>Game started. Player 1's turn.</p>
+                <div class="mt-8 text-center text-slate-300">
+                    <h3 class="text-lg mb-2 section-title">Server Statistics</h3>
+                    <p>Total Games Played: <span id="total-games-display" class="font-bold text-orange-400">0</span></p>
+                </div>
+                <div class="mt-4 text-center text-slate-300">
+                    <h3 class="text-lg mb-2 section-title">Your Statistics</h3>
+                    <p id="player-stats-display"><span class="font-bold text-teal-400">N/A</span> (Wins: 0 / Losses: 0)</p>
+                </div>
             </div>
         </div>
-    </div>
 
-    <div id="message-box" class="message-box hidden">
+        <div id="lobby-view" class="w-full hidden">
+            <h1 class="text-3xl mb-6 text-center page-title">Waiting...</h1>
+            <div class="bg-slate-700 p-8 rounded-lg shadow-xl max-w-md mx-auto text-center">
+                <p id="lobby-message" class="text-xl text-slate-200">Looking for an opponent...</p>
+                <div class="mt-6">
+                    <div class="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-orange-400 mx-auto"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="game-view" class="w-full hidden">
+            <h1 class="text-4xl mb-6 text-center page-title">Monster Mayhem - In Game</h1>
+            <div class="player-info-container flex flex-col md:flex-row justify-between mb-4 gap-4">
+                <div id="player1-info" class="player-info flex-1">
+                    <h2 class="text-xl player1-text-style">Player 1 (<span id="p1-username-display"></span>)</h2>
+                    <p>Monsters on board: <span id="p1-monsters">0</span></p>
+                    <p>Monsters removed: <span id="p1-removed">0</span></p>
+                </div>
+                <div id="player2-info" class="player-info flex-1">
+                    <h2 class="text-xl player2-text-style">Player 2 (<span id="p2-username-display"></span>)</h2>
+                    <p>Monsters on board: <span id="p2-monsters">0</span></p>
+                    <p>Monsters removed: <span id="p2-removed">0</span></p>
+                </div>
+            </div>
+
+            <div id="turn-info" class="text-center mb-4 text-xl">
+                Player 1's Turn
+            </div>
+
+            <div id="game-board" class="game-board mx-auto mb-6">
+                </div>
+
+            <div class="controls-container flex flex-col md:flex-row justify-center items-center gap-4 mb-4">
+                <div class="flex gap-2">
+                    <button id="vampire-btn" class="monster-btn" data-type="vampire">🧛 Vampire</button>
+                    <button id="werewolf-btn" class="monster-btn" data-type="werewolf">🐺 Werewolf</button>
+                    <button id="ghost-btn" class="monster-btn" data-type="ghost">👻 Ghost</button>
+                </div>
+                <button id="end-turn-btn" class="monster-btn end-turn-button">End Turn</button>
+            </div>
+
+            <div class="w-full max-w-2xl mx-auto">
+                <h3 class="text-lg mb-2 text-center section-title">Game Log</h3>
+                <div id="game-log" class="game-log">
+                    <p>Game started. Player 1's turn.</p>
+                    </div>
+            </div>
+        </div>
+
+    </div> <div id="message-box" class="message-box hidden">
         <p id="message-text"></p>
         <button id="message-ok-btn">OK</button>
     </div>
 
-    <script src="client.js" defer></script>
+    <script src="/socket.io/socket.io.js"></script> <script src="client.js" defer></script>
 </body>
 </html>

@@ -3,6 +3,31 @@ body {
     background-color: #2c3e50; 
     color: #ecf0f1; 
     overscroll-behavior: none;
+    display: flex; 
+    flex-direction: column; 
+    align-items: center; 
+    justify-content: center; 
+    min-height: 100vh; 
+    padding: 1rem; 
+}
+
+.hidden {
+    display: none !important;
+}
+
+#app-container {
+    width: 100%;
+    max-width: 80rem; 
+}
+
+#menu-view, #lobby-view {
+    display: flex; 
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding-top: 2rem; 
+    padding-bottom: 2rem; 
 }
 
 .page-title {
@@ -11,7 +36,7 @@ body {
 }
 
 .section-title {
-    color: #bdc3c7;
+    color: #bdc3c7; 
 }
 
 .game-board {
@@ -20,9 +45,9 @@ body {
     grid-template-rows: repeat(10, minmax(0, 1fr));
     width: 90vmin;
     height: 90vmin;
-    max-width: 600px;
-    max-height: 600px;
-    border: 4px solid #7f8c8d; 
+    max-width: 500px; 
+    max-height: 500px; 
+    border: 4px solid #7f8c8d;
     border-radius: 8px;
     box-shadow: 0 0 25px rgba(0,0,0,0.4);
     background-color: rgba(0,0,0,0.1); 
@@ -33,14 +58,14 @@ body {
     display: flex;
     justify-content: center;
     align-items: center;
-    font-size: clamp(1.5rem, 4vmin, 2.5rem);
+    font-size: clamp(1.2rem, 3.5vmin, 2rem); 
     cursor: pointer;
     transition: background-color 0.2s, outline 0.2s;
     position: relative;
 }
 
 .player1-edge-zone { background-color: rgba(243, 156, 18, 0.07); } 
-.player2-edge-zone { background-color: rgba(26, 188, 156, 0.07); } 
+.player2-edge-zone { background-color: rgba(26, 188, 156, 0.07); }
 
 .cell:hover { background-color: rgba(127, 140, 141, 0.3); } 
 .cell.selected {
@@ -57,14 +82,16 @@ body {
 
 .monster-btn {
     background-color: #7f8c8d; 
-    border: none; 
+    border: none;
     color: #ecf0f1;
-    padding: 12px 18px;
+    padding: 10px 15px; 
     border-radius: 6px;
     cursor: pointer;
     transition: background-color 0.2s, transform 0.1s, box-shadow 0.2s;
-    font-size: 0.9rem;
+    font-size: 0.8rem; 
     box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
 }
 
 .monster-btn:hover {
@@ -72,7 +99,7 @@ body {
     box-shadow: 0 4px 8px rgba(0,0,0,0.25);
 }
 .monster-btn.selected-type {
-    background-color: #e67e22; 
+    background-color: #e67e22;
     color: white;
     box-shadow: 0 2px 5px rgba(230, 126, 34, 0.4);
 }
@@ -91,7 +118,7 @@ body {
     color: white;
 }
 .end-turn-button:hover {
-    background-color: #2ecc71; 
+    background-color: #2ecc71;
 }
 
 
@@ -103,18 +130,18 @@ body {
     box-shadow: 0 2px 5px rgba(0,0,0,0.15);
 }
 
-.player1-text-style { color: #f39c12;}
-.player2-text-style { color: #1abc9c;}
+.player1-text-style { color: #f39c12;} 
+.player2-text-style { color: #1abc9c;} 
 
 .game-log {
     background-color: #34495e;
     padding: 10px;
     border-radius: 8px;
-    height: 150px;
+    height: 120px; 
     overflow-y: auto;
     border: 1px solid #4a6075;
-    font-size: 0.8rem;
-    line-height: 1.6;
+    font-size: 0.75rem; 
+    line-height: 1.5;
     color: #bdc3c7;
 }
 .game-log p {
@@ -132,13 +159,13 @@ body {
     transform: translate(-50%, -50%);
     background-color: #3b5166; 
     color: #ecf0f1;
-    padding: 30px;
+    padding: 25px; 
     border-radius: 10px;
     box-shadow: 0 5px 25px rgba(0,0,0,0.5);
     z-index: 1000;
     text-align: center;
     border: 1px solid #7f8c8d;
-    min-width: 300px;
+    min-width: 280px; 
 }
 
 .message-box button {
@@ -155,13 +182,24 @@ body {
     background-color: #c0392b; 
 }
 
-.monster-text-player1 { color: #fdebd0; text-shadow: 1px 1px 2px #c27c0e; }
+.monster-text-player1 { color: #fdebd0; text-shadow: 1px 1px 2px #c27c0e; } 
 .monster-text-player2 { color: #d1f2eb; text-shadow: 1px 1px 2px #117a65; } 
+
+#username-input {
+    font-family: 'Press Start 2P', cursive; 
+    font-size: 0.9rem;
+}
+#username-input::placeholder {
+    color: #95a5a6; 
+}
+
 
 @media (max-width: 768px) {
     .game-board {
         width: 95vmin;
         height: 95vmin;
+        max-width: none; 
+        max-height: none;
     }
     .controls-container {
         flex-direction: column;
@@ -171,19 +209,18 @@ body {
         margin-bottom: 8px;
         width: 100%;
     }
-    .controls-container > .flex {
+    .controls-container > .flex { 
         width: 100%;
-        justify-content: space-around;
+        flex-direction: column; 
     }
-    .controls-container > .flex > .monster-btn {
-         flex-grow: 1;
-         margin-bottom: 0;
-         margin-left: 4px;
-         margin-right: 4px;
+     .controls-container > .flex > .monster-btn {
+         margin-left: 0;
+         margin-right: 0;
+         margin-bottom: 8px; 
     }
-     .controls-container > .flex > .monster-btn:first-child { margin-left: 0;}
-     .controls-container > .flex > .monster-btn:last-child { margin-right: 0;}
-
+    .controls-container > .flex > .monster-btn:last-child {
+        margin-bottom: 0;
+    }
 
     .player-info-container {
         flex-direction: column;
@@ -191,5 +228,38 @@ body {
     }
     .player-info {
         width: 100%;
+        text-align: center; 
+    }
+    .page-title {
+        font-size: 2.5rem; 
+    }
+    #menu-view .text-2xl { 
+        font-size: 1.8rem;
+    }
+}
+
+@media (max-width: 480px) {
+    .page-title {
+        font-size: 2rem;
+    }
+    .cell {
+        font-size: clamp(1rem, 3vmin, 1.5rem);
+    }
+    .monster-btn {
+        padding: 8px 12px;
+        font-size: 0.7rem;
+    }
+     #username-input {
+        font-size: 0.8rem;
+    }
+    .game-log {
+        height: 100px;
+        font-size: 0.7rem;
+    }
+    .player-info h2 {
+        font-size: 1.1rem;
+    }
+    .player-info p {
+        font-size: 0.8rem;
     }
 }
