@@ -1,33 +1,48 @@
+const Monster = require('./monster'); 
+
 class Player {
     constructor(socketId, playerId, edgeDefinition) { 
         this.socketId = socketId;      
         this.id = playerId;            
         this.username = playerId;      
-        this.monsters = {};           
+        this.monsters = {};            
         this.removedCount = 0;
         this.isEliminated = false;
         this.edge = edgeDefinition;    
         this.monstersMovedThisTurnCount = 0;
-        this.maxMonstersToMovePerTurn = 5; 
-        this.setupComplete = false;        
+        this.maxMonstersToMovePerTurn = 5;
+        this.setupComplete = false;
+        this.nextMonsterIdSuffix = 0; 
     }
 
-    addMonster(monster) {
-        if (monster && monster.id) {
-            this.monsters[monster.id] = monster;
+    generateMonsterId() {
+        this.nextMonsterIdSuffix++;
+        return `${this.id}_m${this.nextMonsterIdSuffix}`; 
+    }
+
+    addMonster(monsterInstance) {
+        if (monsterInstance && monsterInstance.id) {
+            this.monsters[monsterInstance.id] = monsterInstance;
+        } else {
+            console.error("Attempted to add invalid monster instance for player:", this.id);
         }
     }
 
     removeMonster(monsterId) {
         if (this.monsters[monsterId]) {
+            const removedMonster = this.monsters[monsterId];
             delete this.monsters[monsterId];
-            return true;
+            return removedMonster; 
         }
-        return false;
+        return null;
     }
 
     getMonsterCount() {
         return Object.keys(this.monsters).length;
+    }
+
+    getMonsterById(monsterId) {
+        return this.monsters[monsterId];
     }
 
     incrementRemovedCount() {
@@ -48,7 +63,7 @@ class Player {
     isOnTheirEdge(x, y) {
         if (!this.edge) return false;
         if (this.edge.type === 'row' && y === this.edge.index) return true;
-        if (this.edge.type === 'column' && x === this.edge.index) return true; 
+        if (this.edge.type === 'column' && x === this.edge.index) return true;
         return false;
     }
 
@@ -65,6 +80,7 @@ class Player {
         return {
             id: this.id, 
             username: this.username,
+            socketId: this.socketId, 
             monstersOnBoardCount: this.getMonsterCount(),
             removedCount: this.removedCount,
             isEliminated: this.isEliminated,
