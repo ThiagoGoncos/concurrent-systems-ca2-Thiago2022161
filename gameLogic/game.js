@@ -57,6 +57,8 @@ class Game {
     }
 }
 
+module.exports = game;
+
 // AI-Assisted Development Notice:
 // The initial core game logic and fundamental functionalities within this file
 // were developed with the assistance of generative AI (Gemini).

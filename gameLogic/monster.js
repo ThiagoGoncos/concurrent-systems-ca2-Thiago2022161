@@ -24,6 +24,8 @@ class Monster {
 
 }
 
+module.exports = monster;
+
 // AI-Assisted Development Notice:
 // The initial core game logic and fundamental functionalities within this file
 // were developed with the assistance of generative AI (Gemini).

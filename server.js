@@ -3,6 +3,11 @@ const http = require('http');
 const socketIo = require('socket.io');
 const path = require('path'); 
 
+const Game = require('./gameLogic/game');
+const Player = require('./gameLogic/player');
+const Board = require('./gameLogic/board');
+const Monster = require('./gameLogic/monster');
+
 const PORT = process.env.PORT || 3000;
 
 const app = express();
@@ -16,9 +21,13 @@ const io = socketIo(server, {
 
 let totalGamesPlayed = 0;
 let playerStats = {}; 
-let connectedUsers = {}; 
+let connectedUsers = {};
+let activeGames = {}; 
+let waitingPlayer = null; 
+let gameIdCounter = 0; 
 
 app.use(express.static(path.join(__dirname, 'public')));
+
 app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'), (err) => {
         if (err) {
@@ -41,7 +50,7 @@ io.on('connection', (socket) => {
 
         console.log(`Player '${username}' (Socket ID: ${socket.id}) attempting to register.`);
 
-        socket.username = username;
+        socket.username = username; 
         connectedUsers[socket.id] = username;
 
         if (!playerStats[username]) {
@@ -53,13 +62,13 @@ io.on('connection', (socket) => {
             };
             console.log(`New player registered: ${username}. Initializing stats.`);
         } else {
-            playerStats[username].socketId = socket.id;
+            playerStats[username].socketId = socket.id; 
             console.log(`Player ${username} reconnected or opened new session. Updated socketId.`);
         }
 
         socket.emit('initialStats', {
             totalGames: totalGamesPlayed,
-            userStats: { // Send a copy
+            userStats: {
                 wins: playerStats[username].wins,
                 losses: playerStats[username].losses,
                 gamesPlayed: playerStats[username].gamesPlayed,
@@ -74,8 +83,12 @@ io.on('connection', (socket) => {
         if (username) {
             console.log(`Player '${username}' (ID: ${socket.id}) disconnected. Reason: ${reason}`);
             if (playerStats[username] && playerStats[username].socketId === socket.id) {
-                playerStats[username].socketId = null;
+                playerStats[username].socketId = null; 
                 console.log(`Socket ID for ${username} cleared.`);
+            }
+            if (waitingPlayer && waitingPlayer.id === socket.id) {
+                waitingPlayer = null;
+                console.log(`Player ${username} removed from waiting queue due to disconnect.`);
             }
             delete connectedUsers[socket.id];
         } else {
