@@ -5,8 +5,13 @@ class Monster {
         this.ownerId = ownerId; 
         this.x = x;
         this.y = y;
-        this.hasMovedThisTurn = false; 
-        this.movementRange = 3;
+        this.hasMovedThisTurn = false;
+        this.movementRange = 3; 
+    }
+
+    setPosition(newX, newY) {
+        this.x = newX;
+        this.y = newY;
     }
 
     setMovedThisTurn(moved) {
@@ -17,21 +22,16 @@ class Monster {
         this.hasMovedThisTurn = false;
     }
 
-    setPosition(newX, newY) {
-        this.x = newX;
-        this.y = newY;
+    getPublicData() {
+        return {
+            id: this.id,
+            type: this.type,
+            ownerId: this.ownerId,
+            x: this.x,
+            y: this.y,
+            hasMovedThisTurn: this.hasMovedThisTurn
+        };
     }
-
 }
 
-module.exports = monster;
-
-// AI-Assisted Development Notice:
-// The initial core game logic and fundamental functionalities within this file
-// were developed with the assistance of generative AI (Gemini).
-//
-// Subsequent modifications or extensions, particularly those related to
-// web server implementation, concurrency management,
-// or other non-core game features, may have been developed independently
-// and are not covered by this initial notice unless specified otherwise
-// for those particular changes.
+module.exports = Monster;

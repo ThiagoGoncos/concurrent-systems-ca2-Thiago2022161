@@ -1,7 +1,8 @@
 class Board {
     constructor(size) {
         this.size = size;
-        this.grid = Array(size).fill(null).map(() => Array(size).fill(null));
+        this.grid = []; 
+        this.initialize();
     }
 
     initialize() {
@@ -12,13 +13,18 @@ class Board {
         if (this.isValidCoordinate(x, y)) {
             return this.grid[y][x];
         }
-        return null;
+        return null; 
     }
 
     setMonsterAt(x, y, monster) {
         if (this.isValidCoordinate(x, y)) {
             this.grid[y][x] = monster;
+            if (monster && typeof monster.setPosition === 'function') {
+                monster.setPosition(x,y); 
+            }
+            return true;
         }
+        return false; 
     }
 
     removeMonsterAt(x, y) {
@@ -30,24 +36,30 @@ class Board {
         return null;
     }
 
+    moveMonster(oldX, oldY, newX, newY) {
+        if (!this.isValidCoordinate(oldX, oldY) || !this.isValidCoordinate(newX, newY)) {
+            return false; 
+        }
+        const monsterToMove = this.getMonsterAt(oldX, oldY);
+        if (!monsterToMove) {
+            return false;
+        }
+        this.grid[oldY][oldX] = null; 
+        this.setMonsterAt(newX, newY, monsterToMove); 
+        return true;
+    }
+
     isValidCoordinate(x, y) {
         return x >= 0 && x < this.size && y >= 0 && y < this.size;
     }
 
     getGridState() {
-        return this.grid;
+        return this.grid.map(row =>
+            row.map(monster =>
+                monster ? { type: monster.type, owner: monster.ownerId, id: monster.id } : null
+            )
+        );
     }
-
 }
 
-module.exports = board;
-
-// AI-Assisted Development Notice:
-// The initial core game logic and fundamental functionalities within this file
-// were developed with the assistance of generative AI (Gemini).
-//
-// Subsequent modifications or extensions, particularly those related to
-// web server implementation, concurrency management,
-// or other non-core game features, may have been developed independently
-// and are not covered by this initial notice unless specified otherwise
-// for those particular changes.
+module.exports = Board;
