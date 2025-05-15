@@ -1,10 +1,10 @@
 const GRID_SIZE = 10;
-const PLAYER1_ID = 'player1';
-const PLAYER2_ID = 'player2'; 
+const PLAYER_PLACEHOLDER_ID_1 = 'player1';
+const PLAYER_PLACEHOLDER_ID_2 = 'player2';
 
 const PLAYER_VISUAL_IDENTITIES = {
-    [PLAYER1_ID]: { name: "One", uiTextClass: 'player1-text-style', cellBgClass: 'occupied-by-player1', monsterTextClass: 'monster-text-player1', edgeZoneClass: 'player1-edge-zone' },
-    [PLAYER2_ID]: { name: "Two", uiTextClass: 'player2-text-style', cellBgClass: 'occupied-by-player2', monsterTextClass: 'monster-text-player2', edgeZoneClass: 'player2-edge-zone' },
+    [PLAYER_PLACEHOLDER_ID_1]: { name: "One", uiTextClass: 'player1-text-style', cellBgClass: 'occupied-by-player1', monsterTextClass: 'monster-text-player1', edgeZoneClass: 'player1-edge-zone' },
+    [PLAYER_PLACEHOLDER_ID_2]: { name: "Two", uiTextClass: 'player2-text-style', cellBgClass: 'occupied-by-player2', monsterTextClass: 'monster-text-player2', edgeZoneClass: 'player2-edge-zone' },
 };
 const MONSTER_EMOJIS = {
     vampire: '🧛',
@@ -14,29 +14,31 @@ const MONSTER_EMOJIS = {
 const MONSTER_MAX_MOVEMENT_RANGE = 3;
 const INITIAL_MONSTERS_PER_PLAYER = 10;
 
-const PLAYER_EDGES = {
-    [PLAYER1_ID]: { type: 'row', index: 0 }, 
-    [PLAYER2_ID]: { type: 'row', index: GRID_SIZE - 1 }, 
+const PLAYER_EDGES = { 
+    [PLAYER_PLACEHOLDER_ID_1]: { type: 'row', index: 0 },
+    [PLAYER_PLACEHOLDER_ID_2]: { type: 'row', index: GRID_SIZE - 1 },
 };
 
-let currentPlayerId = PLAYER1_ID; 
+let currentPlayerId = null; 
 let selectedMonsterType = null;
 let selectedMonsterOnBoard = null;
-let boardState = Array(GRID_SIZE).fill(null).map(() => Array(GRID_SIZE).fill(null));
+let boardState = Array(GRID_SIZE).fill(null).map(() => Array(GRID_SIZE).fill(null)); 
 let monsters = {}; 
-let nextMonsterIdCounter = 0; 
-let playerStats = {
-    [PLAYER1_ID]: { monstersOnBoard: 0, removedCount: 0, monstersMovedThisTurn: 0, maxMonstersToMove: 5, setupComplete: false, username: "Player 1" },
-    [PLAYER2_ID]: { monstersOnBoard: 0, removedCount: 0, monstersMovedThisTurn: 0, maxMonstersToMove: 5, setupComplete: false, username: "Player 2" },
-};
-let placementMode = false; 
-let allPlayersSetupComplete = false; 
-let localPlayerId = null; 
-let gameId = null; 
+let playerStats = {}; 
+let placementMode = false;
+let allPlayersSetupComplete = false;
+let localPlayerInfo = { id: null, username: null }; 
+let gameId = null;
 
 const menuView = document.getElementById('menu-view');
 const lobbyView = document.getElementById('lobby-view');
 const gameView = document.getElementById('game-view');
+
+const usernameInput = document.getElementById('username-input');
+const connectBtn = document.getElementById('connect-btn');
+const totalGamesDisplay = document.getElementById('total-games-display');
+const playerStatsDisplay = document.getElementById('player-stats-display');
+const lobbyMessage = document.getElementById('lobby-message');
 
 const gameBoard = document.getElementById('game-board');
 const turnInfo = document.getElementById('turn-info');
@@ -54,7 +56,6 @@ const monsterTypeButtons = [
     document.getElementById('ghost-btn')
 ];
 const endTurnBtn = document.getElementById('end-turn-btn');
-
 const messageBox = document.getElementById('message-box');
 const messageText = document.getElementById('message-text');
 const messageOkBtn = document.getElementById('message-ok-btn');
@@ -65,13 +66,16 @@ function showMenuView() {
     menuView.classList.remove('hidden');
     lobbyView.classList.add('hidden');
     gameView.classList.add('hidden');
+    connectBtn.disabled = false; 
+    connectBtn.textContent = "Join / Start Game";
     console.log("Showing Menu View");
 }
 
-function showLobbyView() {
+function showLobbyView(message = "Looking for an opponent...") {
     menuView.classList.add('hidden');
     lobbyView.classList.remove('hidden');
     gameView.classList.add('hidden');
+    lobbyMessage.textContent = message;
     console.log("Showing Lobby View");
 }
 
@@ -80,17 +84,18 @@ function showGameView() {
     lobbyView.classList.add('hidden');
     gameView.classList.remove('hidden');
     console.log("Showing Game View");
+    initializeBoard(); 
 }
 
 function getPlayerName(pId) {
-    return playerStats[pId]?.username || `Player ${PLAYER_VISUAL_IDENTITIES[pId]?.name || 'Unknown'}`;
+    return playerStats[pId]?.username || `Player ${pId}`; 
 }
 
 function logMessage(message) {
     const p = document.createElement('p');
     p.textContent = message;
     gameLog.appendChild(p);
-    gameLog.scrollTop = gameLog.scrollHeight; 
+    gameLog.scrollTop = gameLog.scrollHeight;
 }
 
 function showMessage(text) {
@@ -104,107 +109,111 @@ function clearSelection() {
     selectedMonsterOnBoard = null;
     placementMode = false;
     monsterTypeButtons.forEach(btn => btn.classList.remove('selected-type'));
+    if (gameView.classList.contains('hidden')) return; 
     renderBoard();
 }
 
 function initializeBoard() {
-    gameBoard.innerHTML = ''; 
+    if (!gameBoard) return;
+    gameBoard.innerHTML = '';
     for (let y = 0; y < GRID_SIZE; y++) {
         for (let x = 0; x < GRID_SIZE; x++) {
             const cell = document.createElement('div');
             cell.classList.add('cell');
             cell.dataset.x = x;
             cell.dataset.y = y;
-
-            for (const pId in PLAYER_EDGES) {
-                const edge = PLAYER_EDGES[pId];
-                const visualIdentity = PLAYER_VISUAL_IDENTITIES[pId];
-                if (visualIdentity) {
-                    if (edge.type === 'row' && y === edge.index) cell.classList.add(visualIdentity.edgeZoneClass);
-                    if (edge.type === 'column' && x === edge.index) cell.classList.add(visualIdentity.edgeZoneClass);
-                }
-            }
-
             cell.addEventListener('click', () => onCellClick(x, y));
             gameBoard.appendChild(cell);
         }
     }
-    renderBoard();
-    updatePlayerStatsUI();
-    updateTurnInfo();
-    updateEndTurnButtonState();
+    renderBoard(); 
 }
 
 function renderBoard() {
+    if (gameView.classList.contains('hidden') || !gameBoard) return; 
+
     const cells = gameBoard.querySelectorAll('.cell');
     cells.forEach(cell => {
         const x = parseInt(cell.dataset.x);
         const y = parseInt(cell.dataset.y);
-        const monster = boardState[y][x];
+        const monster = boardState[y] ? boardState[y][x] : null; 
 
         let cellClassesToKeep = ['cell'];
-        for (const pId in PLAYER_EDGES) {
-            const edge = PLAYER_EDGES[pId];
-            const visualIdentity = PLAYER_VISUAL_IDENTITIES[pId];
-            if (visualIdentity) {
-                if ((edge.type === 'row' && y === edge.index) || (edge.type === 'column' && x === edge.index)) {
-                    if (cell.classList.contains(visualIdentity.edgeZoneClass)) {
-                        cellClassesToKeep.push(visualIdentity.edgeZoneClass);
-                    }
-                }
-            }
-        }
-        cell.innerHTML = ''; 
-        cell.className = cellClassesToKeep.join(' '); 
 
-        if (monster) {
+        cell.innerHTML = '';
+        cell.className = cellClassesToKeep.join(' ');
+
+        if (monster && monster.type && monster.owner) {
             const monsterEmojiSpan = document.createElement('span');
             monsterEmojiSpan.textContent = MONSTER_EMOJIS[monster.type] || '?';
-            const visualIdentity = PLAYER_VISUAL_IDENTITIES[monster.owner];
-            if (visualIdentity) {
-                cell.classList.add(visualIdentity.cellBgClass);
-                monsterEmojiSpan.classList.add(visualIdentity.monsterTextClass);
+            const ownerVisuals = playerStats[monster.owner]?.visuals || PLAYER_VISUAL_IDENTITIES[monster.owner];
+            if (ownerVisuals) {
+                cell.classList.add(ownerVisuals.cellBgClass);
+                monsterEmojiSpan.classList.add(ownerVisuals.monsterTextClass);
             }
             cell.appendChild(monsterEmojiSpan);
         }
 
         if (selectedMonsterOnBoard && selectedMonsterOnBoard.x === x && selectedMonsterOnBoard.y === y) {
             cell.classList.add('selected');
-        } else if (selectedMonsterOnBoard && isValidMove(selectedMonsterOnBoard, x, y)) { 
+        } else if (selectedMonsterOnBoard && isValidMove(selectedMonsterOnBoard, x, y)) {
             cell.classList.add('valid-move');
         }
     });
 }
 
 function updatePlayerStatsUI() {
-    if (playerStats[PLAYER1_ID] && PLAYER_VISUAL_IDENTITIES[PLAYER1_ID]) {
-        p1UsernameDisplay.textContent = playerStats[PLAYER1_ID].username || PLAYER_VISUAL_IDENTITIES[PLAYER1_ID].name;
-        p1MonstersEl.textContent = playerStats[PLAYER1_ID].monstersOnBoard;
-        p1RemovedEl.textContent = playerStats[PLAYER1_ID].removedCount;
+    const playerIds = Object.keys(playerStats);
+    const p1Data = playerStats[playerIds[0]];
+    const p2Data = playerStats[playerIds[1]];
+
+    if (p1Data) {
+        p1UsernameDisplay.textContent = p1Data.username || "Player 1";
+        p1MonstersEl.textContent = p1Data.monstersOnBoard || 0;
+        p1RemovedEl.textContent = p1Data.removedCount || 0;
+        if (PLAYER_VISUAL_IDENTITIES[playerIds[0]]) { 
+             p1UsernameDisplay.parentElement.querySelector('h2').className = `text-xl ${PLAYER_VISUAL_IDENTITIES[playerIds[0]].uiTextClass}`;
+        }
+    } else {
+        p1UsernameDisplay.textContent = "Player 1";
+        p1MonstersEl.textContent = 0;
+        p1RemovedEl.textContent = 0;
     }
-    if (playerStats[PLAYER2_ID] && PLAYER_VISUAL_IDENTITIES[PLAYER2_ID]) {
-        p2UsernameDisplay.textContent = playerStats[PLAYER2_ID].username || PLAYER_VISUAL_IDENTITIES[PLAYER2_ID].name;
-        p2MonstersEl.textContent = playerStats[PLAYER2_ID].monstersOnBoard;
-        p2RemovedEl.textContent = playerStats[PLAYER2_ID].removedCount;
+
+    if (p2Data) {
+        p2UsernameDisplay.textContent = p2Data.username || "Player 2";
+        p2MonstersEl.textContent = p2Data.monstersOnBoard || 0;
+        p2RemovedEl.textContent = p2Data.removedCount || 0;
+         if (PLAYER_VISUAL_IDENTITIES[playerIds[1]]) { 
+             p2UsernameDisplay.parentElement.querySelector('h2').className = `text-xl ${PLAYER_VISUAL_IDENTITIES[playerIds[1]].uiTextClass}`;
+        }
+    } else {
+        p2UsernameDisplay.textContent = "Player 2";
+        p2MonstersEl.textContent = 0;
+        p2RemovedEl.textContent = 0;
     }
 }
 
 function updateTurnInfo() {
-    if (!currentPlayerId || !playerStats[currentPlayerId]) { 
-        turnInfo.textContent = "Waiting for game to start...";
+    if (gameView.classList.contains('hidden')) return;
+    if (!currentPlayerId || !playerStats[currentPlayerId]) {
+        turnInfo.textContent = "Waiting for game details...";
         return;
     }
 
-    const playerVisuals = PLAYER_VISUAL_IDENTITIES[currentPlayerId];
-    const playerNameDisplay = getPlayerName(currentPlayerId); 
+    const playerVisuals = playerStats[currentPlayerId]?.visuals || PLAYER_VISUAL_IDENTITIES[currentPlayerId];
+    const playerNameDisplay = getPlayerName(currentPlayerId);
     let turnMessage = `${playerNameDisplay}'s Turn`;
 
-    if (!allPlayersSetupComplete && !playerStats[currentPlayerId].setupComplete) {
-        turnMessage += ` (Setup: ${playerStats[currentPlayerId].monstersOnBoard}/${INITIAL_MONSTERS_PER_PLAYER} monsters placed)`;
-    } else if (allPlayersSetupComplete) {
-        turnMessage += ` (${playerStats[currentPlayerId].monstersMovedThisTurn}/${playerStats[currentPlayerId].maxMonstersToMove} monsters moved)`;
-    } else if (playerStats[currentPlayerId].setupComplete && !allPlayersSetupComplete) {
-        turnMessage += ` (Initial placement complete. Waiting for opponent.)`;
+    const stats = playerStats[currentPlayerId];
+    if (stats) {
+        if (!allPlayersSetupComplete && !stats.setupComplete) {
+            turnMessage += ` (Setup: ${stats.monstersOnBoard || 0}/${INITIAL_MONSTERS_PER_PLAYER} monsters placed)`;
+        } else if (allPlayersSetupComplete) {
+            turnMessage += ` (${stats.monstersMovedThisTurn || 0}/${stats.maxMonstersToMove || 5} monsters moved)`;
+        } else if (stats.setupComplete && !allPlayersSetupComplete) {
+            turnMessage += ` (Initial placement complete. Waiting for opponent.)`;
+        }
     }
     turnInfo.textContent = turnMessage;
     turnInfo.className = `text-center mb-4 text-xl ${playerVisuals?.uiTextClass || ''}`;
@@ -212,99 +221,86 @@ function updateTurnInfo() {
 
 
 function updateEndTurnButtonState() {
-    const isMyTurn = currentPlayerId === localPlayerId; 
-    endTurnBtn.disabled = !isMyTurn;
+    if (gameView.classList.contains('hidden')) return;
+
+    const isMyTurn = currentPlayerId === localPlayerInfo.id;
+    endTurnBtn.disabled = !isMyTurn; 
 
     monsterTypeButtons.forEach(btn => {
-        if (!isMyTurn || (playerStats[localPlayerId] && playerStats[localPlayerId].setupComplete && allPlayersSetupComplete)) {
+        if (!isMyTurn || (playerStats[localPlayerInfo.id]?.setupComplete && allPlayersSetupComplete)) {
             btn.disabled = true;
-        } else if (playerStats[localPlayerId] && !playerStats[localPlayerId].setupComplete) {
-            btn.disabled = playerStats[localPlayerId].monstersOnBoard >= INITIAL_MONSTERS_PER_PLAYER || !!selectedMonsterOnBoard;
+        } else if (playerStats[localPlayerInfo.id] && !playerStats[localPlayerInfo.id]?.setupComplete) {
+            btn.disabled = (playerStats[localPlayerInfo.id]?.monstersOnBoard || 0) >= INITIAL_MONSTERS_PER_PLAYER || !!selectedMonsterOnBoard;
         } else {
             btn.disabled = true; 
         }
     });
 }
 
-function isPlacementOnEdge(pId, x, y) {
-    const edge = PLAYER_EDGES[pId];
-    if (!edge) return false;
-    if (edge.type === 'row' && y === edge.index) return true;
-    if (edge.type === 'column' && x === edge.index) return true;
-    return false;
-}
-
 function onCellClick(x, y) {
-    if (!socket) {
+    if (!socket || !socket.connected) {
         showMessage("Not connected to the server.");
         return;
     }
-    if (currentPlayerId !== localPlayerId) {
+    if (currentPlayerId !== localPlayerInfo.id) {
         showMessage("It's not your turn!");
         return;
     }
+    if (!gameId) {
+        showMessage("Not currently in a game.");
+        return;
+    }
 
-    if (!allPlayersSetupComplete && playerStats[localPlayerId] && !playerStats[localPlayerId].setupComplete) { 
+    const currentLocalPlayerStats = playerStats[localPlayerInfo.id];
+
+    if (!allPlayersSetupComplete && currentLocalPlayerStats && !currentLocalPlayerStats.setupComplete) { 
         if (placementMode && selectedMonsterType) {
             socket.emit('actionPlaceMonster', { gameId: gameId, type: selectedMonsterType, x, y });
+            selectedMonsterType = null;
+            placementMode = false;
+            monsterTypeButtons.forEach(btn => btn.classList.remove('selected-type'));
         } else {
             showMessage("Select a monster type to place first.");
         }
-    } else if (allPlayersSetupComplete) { 
-        const clickedCellContent = boardState[y][x]; 
+    } else if (allPlayersSetupComplete) {
+        const clickedCellMonster = boardState[y] ? boardState[y][x] : null;
 
-        if (clickedCellContent && clickedCellContent.owner === localPlayerId && !clickedCellContent.hasMovedThisTurn) {
-            if (playerStats[localPlayerId].monstersMovedThisTurn < playerStats[localPlayerId].maxMonstersToMove) {
-                selectedMonsterOnBoard = clickedCellContent; 
-                placementMode = false;
-                logMessage(`Selected ${selectedMonsterOnBoard.type} at (${x},${y}). Click target square.`);
+        if (clickedCellMonster && clickedCellMonster.owner === localPlayerInfo.id && !clickedCellMonster.hasMovedThisTurn) {
+            if (currentLocalPlayerStats && (currentLocalPlayerStats.monstersMovedThisTurn || 0) < (currentLocalPlayerStats.maxMonstersToMove || 5)) {
+                selectedMonsterOnBoard = clickedCellMonster;
+                placementMode = false; 
+                logMessage(`Selected your ${selectedMonsterOnBoard.type} at (${x},${y}). Click target square to move.`);
                 renderBoard(); 
             } else {
-                showMessage("Move limit reached for this turn.");
+                showMessage("Move limit reached for this turn, or monster cannot move.");
             }
         } else if (selectedMonsterOnBoard) { 
             socket.emit('actionMoveMonster', { gameId: gameId, monsterId: selectedMonsterOnBoard.id, newX: x, newY: y });
+            selectedMonsterOnBoard = null; 
+            renderBoard();
+        } else {
+            showMessage("Select one of your monsters to move, or click a valid target square.");
         }
     }
 }
 
-
 function isValidMove(monster, targetX, targetY) {
     if (!monster || monster.hasMovedThisTurn) return false;
+    if (monster.owner !== localPlayerInfo.id) return false; 
 
     const dx = Math.abs(targetX - monster.x);
     const dy = Math.abs(targetY - monster.y);
 
-    if (dx === 0 && dy === 0) return false; 
+    if (dx === 0 && dy === 0) return false;
 
-    const targetCellContent = boardState[targetY][targetX];
+    const targetCellContent = boardState[targetY] ? boardState[targetY][targetX] : null;
     if (targetCellContent && targetCellContent.owner === monster.owner) {
-        return false; 
+        return false;
     }
-
-    if ((dx > 0 && dy === 0) || (dx === 0 && dy > 0)) {
-        if (Math.max(dx, dy) > MONSTER_MAX_MOVEMENT_RANGE) return false;
-        const stepX = dx > 0 ? Math.sign(targetX - monster.x) : 0;
-        const stepY = dy > 0 ? Math.sign(targetY - monster.y) : 0;
-        let currentX = monster.x + stepX;
-        let currentY = monster.y + stepY;
-        while (currentX !== targetX || currentY !== targetY) {
-            if (boardState[currentY][currentX] && boardState[currentY][currentX].owner !== monster.owner) {
-                return false;
-            }
-            currentX += stepX;
-            currentY += stepY;
-        }
-        return true;
+    if ((dx > 0 && dy === 0) || (dx === 0 && dy > 0)) { 
+        return Math.max(dx, dy) <= MONSTER_MAX_MOVEMENT_RANGE;
     }
     if (dx === dy && dx >= 1 && dx <= 2) { 
-         if (dx === 2) { 
-            const midX = monster.x + Math.sign(targetX - monster.x);
-            const midY = monster.y + Math.sign(targetY - monster.y);
-            if (boardState[midY][midX] && boardState[midY][midX].owner !== monster.owner) {
-                return false; 
-            }
-        }
         return true;
     }
     return false;
@@ -312,47 +308,103 @@ function isValidMove(monster, targetX, targetY) {
 
 monsterTypeButtons.forEach(button => {
     button.addEventListener('click', () => {
-        if (currentPlayerId !== localPlayerId || (playerStats[localPlayerId] && playerStats[localPlayerId].setupComplete && allPlayersSetupComplete)) {
+        if (currentPlayerId !== localPlayerInfo.id || !playerStats[localPlayerInfo.id] || (playerStats[localPlayerInfo.id].setupComplete && allPlayersSetupComplete)) {
             showMessage("Cannot select monster type now.");
             return;
         }
-        if (selectedMonsterOnBoard) clearSelection(); 
-        if (playerStats[localPlayerId] && !playerStats[localPlayerId].setupComplete && playerStats[localPlayerId].monstersOnBoard < INITIAL_MONSTERS_PER_PLAYER) {
+        if (selectedMonsterOnBoard) clearSelection();
+
+        const localStats = playerStats[localPlayerInfo.id];
+        if (localStats && !localStats.setupComplete && (localStats.monstersOnBoard || 0) < INITIAL_MONSTERS_PER_PLAYER) {
             const type = button.dataset.type;
-            if (selectedMonsterType === type) { 
+            if (selectedMonsterType === type) {
                 selectedMonsterType = null; placementMode = false; button.classList.remove('selected-type');
-            } else { 
+            } else {
                 selectedMonsterType = type; placementMode = true;
                 monsterTypeButtons.forEach(btn => btn.classList.remove('selected-type'));
                 button.classList.add('selected-type');
                 logMessage(`Selected ${type} for placement. Click on your edge to place.`);
             }
-        } else if (playerStats[localPlayerId] && playerStats[localPlayerId].setupComplete && !allPlayersSetupComplete) {
+        } else if (localStats && localStats.setupComplete && !allPlayersSetupComplete) {
              showMessage("Your initial placement is complete. Click 'End Turn'.");
-        } else {
+        } else if (localStats && (localStats.monstersOnBoard || 0) >= INITIAL_MONSTERS_PER_PLAYER) {
              showMessage(`You have placed your ${INITIAL_MONSTERS_PER_PLAYER} initial monsters. Click 'End Turn'.`);
         }
-        updateEndTurnButtonState(); 
+        updateEndTurnButtonState();
     });
 });
 
 endTurnBtn.addEventListener('click', () => {
-    if (!socket) { showMessage("Not connected."); return; }
-    if (currentPlayerId !== localPlayerId) { showMessage("Not your turn."); return; }
+    if (!socket || !socket.connected) { showMessage("Not connected."); return; }
+    if (currentPlayerId !== localPlayerInfo.id) { showMessage("Not your turn."); return; }
+    if (!gameId) { showMessage("Not in a game."); return; }
 
-    if (playerStats[localPlayerId] && !playerStats[localPlayerId].setupComplete && playerStats[localPlayerId].monstersOnBoard < INITIAL_MONSTERS_PER_PLAYER) {
-        showMessage(`You must place ${INITIAL_MONSTERS_PER_PLAYER} monsters. You have placed ${playerStats[localPlayerId].monstersOnBoard}.`);
+    const localStats = playerStats[localPlayerInfo.id];
+    if (localStats && !localStats.setupComplete && (localStats.monstersOnBoard || 0) < INITIAL_MONSTERS_PER_PLAYER) {
+        showMessage(`You must place ${INITIAL_MONSTERS_PER_PLAYER} monsters. You have placed ${localStats.monstersOnBoard || 0}.`);
         return;
     }
     socket.emit('actionEndTurn', { gameId: gameId });
 });
 
-
 document.addEventListener('DOMContentLoaded', () => {
     showMenuView(); 
+
+    if (connectBtn) {
+        connectBtn.addEventListener('click', () => {
+            const enteredUsername = usernameInput.value.trim();
+            if (enteredUsername === "") {
+                showMessage("Please enter a username.");
+                return;
+            }
+
+            connectBtn.disabled = true;
+            connectBtn.textContent = "Connecting...";
+            logMessage(`Attempting to connect as ${enteredUsername}...`);
+
+            socket = io({
+                reconnectionAttempts: 3,
+                timeout: 5000,
+            });
+
+            socket.on('connect', () => {
+                console.log('Successfully connected to server with ID:', socket.id);
+                logMessage(`Connected! Registering username: ${enteredUsername}.`);
+                localPlayerInfo.username = enteredUsername; 
+                localPlayerInfo.id = socket.id;
+
+                socket.emit('registerUser', { username: enteredUsername });
+                showLobbyView("Registered! Waiting for server response...");
+            });
+
+            socket.on('disconnect', (reason) => {
+                console.log('Disconnected from server:', reason);
+                logMessage(`Disconnected: ${reason}. Please try to reconnect.`);
+                showMessage(`Disconnected from server: ${reason}.`);
+                showMenuView(); 
+                gameId = null; 
+            });
+
+            socket.on('connect_error', (err) => {
+                console.error('Connection failed:', err);
+                logMessage(`Connection Error: ${err.message}. Ensure server is running.`);
+                showMessage(`Could not connect to server: ${err.message}.`);
+                showMenuView(); 
+                if(socket) socket.disconnect(); 
+            });
+
+        });
+    } else {
+        console.error("Connect button not found!");
+    }
+
+    updatePlayerStatsUI(); 
+    updateTurnInfo();      
+    updateEndTurnButtonState(); 
+    initializeBoard(); 
+
     logMessage("Welcome to Monster Mayhem! Please enter your username to join.");
 });
-
 
 // AI-Assisted Development Notice:
 // The initial core game logic and fundamental functionalities within this file
