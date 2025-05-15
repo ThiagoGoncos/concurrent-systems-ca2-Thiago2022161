@@ -2,9 +2,10 @@ const GRID_SIZE = 10;
 const PLAYER_PLACEHOLDER_ID_1 = 'player1';
 const PLAYER_PLACEHOLDER_ID_2 = 'player2';
 
+
 const PLAYER_VISUAL_IDENTITIES = {
-    [PLAYER_PLACEHOLDER_ID_1]: { name: "One", uiTextClass: 'player1-text-style', cellBgClass: 'occupied-by-player1', monsterTextClass: 'monster-text-player1', edgeZoneClass: 'player1-edge-zone' },
-    [PLAYER_PLACEHOLDER_ID_2]: { name: "Two", uiTextClass: 'player2-text-style', cellBgClass: 'occupied-by-player2', monsterTextClass: 'monster-text-player2', edgeZoneClass: 'player2-edge-zone' },
+    [PLAYER_PLACEHOLDER_ID_1]: { name: "P1", uiTextClass: 'player1-text-style', cellBgClass: 'occupied-by-player1', monsterTextClass: 'monster-text-player1', edgeZoneClass: 'player1-edge-zone' },
+    [PLAYER_PLACEHOLDER_ID_2]: { name: "P2", uiTextClass: 'player2-text-style', cellBgClass: 'occupied-by-player2', monsterTextClass: 'monster-text-player2', edgeZoneClass: 'player2-edge-zone' },
 };
 const MONSTER_EMOJIS = {
     vampire: '🧛',
@@ -14,7 +15,7 @@ const MONSTER_EMOJIS = {
 const MONSTER_MAX_MOVEMENT_RANGE = 3;
 const INITIAL_MONSTERS_PER_PLAYER = 10;
 
-const PLAYER_EDGES = { 
+const PLAYER_EDGES = {
     [PLAYER_PLACEHOLDER_ID_1]: { type: 'row', index: 0 },
     [PLAYER_PLACEHOLDER_ID_2]: { type: 'row', index: GRID_SIZE - 1 },
 };
@@ -24,11 +25,11 @@ let selectedMonsterType = null;
 let selectedMonsterOnBoard = null;
 let boardState = Array(GRID_SIZE).fill(null).map(() => Array(GRID_SIZE).fill(null)); 
 let monsters = {}; 
-let playerStats = {}; 
+let playerStats = {};
 let placementMode = false;
-let allPlayersSetupComplete = false;
+let allPlayersSetupComplete = false; 
 let localPlayerInfo = { id: null, username: null }; 
-let gameId = null;
+let gameId = null; 
 
 const menuView = document.getElementById('menu-view');
 const lobbyView = document.getElementById('lobby-view');
@@ -56,6 +57,7 @@ const monsterTypeButtons = [
     document.getElementById('ghost-btn')
 ];
 const endTurnBtn = document.getElementById('end-turn-btn');
+
 const messageBox = document.getElementById('message-box');
 const messageText = document.getElementById('message-text');
 const messageOkBtn = document.getElementById('message-ok-btn');
@@ -66,8 +68,10 @@ function showMenuView() {
     menuView.classList.remove('hidden');
     lobbyView.classList.add('hidden');
     gameView.classList.add('hidden');
-    connectBtn.disabled = false; 
-    connectBtn.textContent = "Join / Start Game";
+    if (connectBtn) { 
+        connectBtn.disabled = false;
+        connectBtn.textContent = "Join / Start Game";
+    }
     console.log("Showing Menu View");
 }
 
@@ -75,7 +79,7 @@ function showLobbyView(message = "Looking for an opponent...") {
     menuView.classList.add('hidden');
     lobbyView.classList.remove('hidden');
     gameView.classList.add('hidden');
-    lobbyMessage.textContent = message;
+    if (lobbyMessage) lobbyMessage.textContent = message; 
     console.log("Showing Lobby View");
 }
 
@@ -88,10 +92,14 @@ function showGameView() {
 }
 
 function getPlayerName(pId) {
-    return playerStats[pId]?.username || `Player ${pId}`; 
+    if (localPlayerInfo && localPlayerInfo.id === pId && localPlayerInfo.username) {
+        return localPlayerInfo.username;
+    }
+    return playerStats[pId]?.username || `Player ${pId}`;
 }
 
 function logMessage(message) {
+    if (!gameLog) return;
     const p = document.createElement('p');
     p.textContent = message;
     gameLog.appendChild(p);
@@ -99,17 +107,23 @@ function logMessage(message) {
 }
 
 function showMessage(text) {
+    if (!messageBox || !messageText) return;
     messageText.textContent = text;
     messageBox.classList.remove('hidden');
 }
-messageOkBtn.addEventListener('click', () => messageBox.classList.add('hidden'));
+if (messageOkBtn) { 
+    messageOkBtn.addEventListener('click', () => {
+        if (messageBox) messageBox.classList.add('hidden');
+    });
+}
+
 
 function clearSelection() {
     selectedMonsterType = null;
     selectedMonsterOnBoard = null;
     placementMode = false;
     monsterTypeButtons.forEach(btn => btn.classList.remove('selected-type'));
-    if (gameView.classList.contains('hidden')) return; 
+    if (gameView.classList.contains('hidden') || !gameBoard) return;
     renderBoard();
 }
 
@@ -126,17 +140,17 @@ function initializeBoard() {
             gameBoard.appendChild(cell);
         }
     }
-    renderBoard(); 
+    renderBoard();
 }
 
 function renderBoard() {
-    if (gameView.classList.contains('hidden') || !gameBoard) return; 
+    if (gameView.classList.contains('hidden') || !gameBoard) return;
 
     const cells = gameBoard.querySelectorAll('.cell');
     cells.forEach(cell => {
         const x = parseInt(cell.dataset.x);
         const y = parseInt(cell.dataset.y);
-        const monster = boardState[y] ? boardState[y][x] : null; 
+        const monster = boardState[y] ? boardState[y][x] : null;
 
         let cellClassesToKeep = ['cell'];
 
@@ -146,10 +160,12 @@ function renderBoard() {
         if (monster && monster.type && monster.owner) {
             const monsterEmojiSpan = document.createElement('span');
             monsterEmojiSpan.textContent = MONSTER_EMOJIS[monster.type] || '?';
-            const ownerVisuals = playerStats[monster.owner]?.visuals || PLAYER_VISUAL_IDENTITIES[monster.owner];
+            const ownerVisuals = PLAYER_VISUAL_IDENTITIES[monster.owner] || playerStats[monster.owner]?.visuals;
             if (ownerVisuals) {
                 cell.classList.add(ownerVisuals.cellBgClass);
                 monsterEmojiSpan.classList.add(ownerVisuals.monsterTextClass);
+            } else { 
+                 cell.classList.add('occupied-by-default'); 
             }
             cell.appendChild(monsterEmojiSpan);
         }
@@ -163,45 +179,57 @@ function renderBoard() {
 }
 
 function updatePlayerStatsUI() {
-    const playerIds = Object.keys(playerStats);
-    const p1Data = playerStats[playerIds[0]];
-    const p2Data = playerStats[playerIds[1]];
-
-    if (p1Data) {
-        p1UsernameDisplay.textContent = p1Data.username || "Player 1";
-        p1MonstersEl.textContent = p1Data.monstersOnBoard || 0;
-        p1RemovedEl.textContent = p1Data.removedCount || 0;
-        if (PLAYER_VISUAL_IDENTITIES[playerIds[0]]) { 
-             p1UsernameDisplay.parentElement.querySelector('h2').className = `text-xl ${PLAYER_VISUAL_IDENTITIES[playerIds[0]].uiTextClass}`;
+    if (totalGamesDisplay && localPlayerInfo.username && playerStatsDisplay) {
+        const localUserStats = playerStats[localPlayerInfo.username]; 
+        if (localUserStats) {
+            playerStatsDisplay.innerHTML = `<span class="font-bold text-teal-400">${localPlayerInfo.username}</span> (Wins: ${localUserStats.wins || 0} / Losses: ${localUserStats.losses || 0})`;
+        } else {
+            playerStatsDisplay.innerHTML = `<span class="font-bold text-teal-400">${localPlayerInfo.username || "N/A"}</span> (Wins: 0 / Losses: 0)`;
         }
-    } else {
-        p1UsernameDisplay.textContent = "Player 1";
-        p1MonstersEl.textContent = 0;
-        p1RemovedEl.textContent = 0;
     }
 
-    if (p2Data) {
-        p2UsernameDisplay.textContent = p2Data.username || "Player 2";
-        p2MonstersEl.textContent = p2Data.monstersOnBoard || 0;
-        p2RemovedEl.textContent = p2Data.removedCount || 0;
-         if (PLAYER_VISUAL_IDENTITIES[playerIds[1]]) { 
-             p2UsernameDisplay.parentElement.querySelector('h2').className = `text-xl ${PLAYER_VISUAL_IDENTITIES[playerIds[1]].uiTextClass}`;
+    const gamePlayerIds = Object.keys(playerStats).filter(id => playerStats[id].hasOwnProperty('monstersOnBoard')); 
+
+    if (p1UsernameDisplay && p1MonstersEl && p1RemovedEl) {
+        const p1Data = playerStats[gamePlayerIds[0]];
+        if (p1Data) {
+            p1UsernameDisplay.textContent = p1Data.username || "Player 1";
+            p1MonstersEl.textContent = p1Data.monstersOnBoard || 0;
+            p1RemovedEl.textContent = p1Data.removedCount || 0;
+            const p1Visuals = PLAYER_VISUAL_IDENTITIES[gamePlayerIds[0]] || PLAYER_VISUAL_IDENTITIES[PLAYER_PLACEHOLDER_ID_1];
+            if(p1Visuals) p1UsernameDisplay.parentElement.querySelector('h2').className = `text-xl ${p1Visuals.uiTextClass}`;
+
+        } else {
+            p1UsernameDisplay.textContent = "Player 1";
+            p1MonstersEl.textContent = 0;
+            p1RemovedEl.textContent = 0;
         }
-    } else {
-        p2UsernameDisplay.textContent = "Player 2";
-        p2MonstersEl.textContent = 0;
-        p2RemovedEl.textContent = 0;
+    }
+
+    if (p2UsernameDisplay && p2MonstersEl && p2RemovedEl) {
+        const p2Data = playerStats[gamePlayerIds[1]]; 
+        if (p2Data) {
+            p2UsernameDisplay.textContent = p2Data.username || "Player 2";
+            p2MonstersEl.textContent = p2Data.monstersOnBoard || 0;
+            p2RemovedEl.textContent = p2Data.removedCount || 0;
+            const p2Visuals = PLAYER_VISUAL_IDENTITIES[gamePlayerIds[1]] || PLAYER_VISUAL_IDENTITIES[PLAYER_PLACEHOLDER_ID_2];
+            if(p2Visuals) p2UsernameDisplay.parentElement.querySelector('h2').className = `text-xl ${p2Visuals.uiTextClass}`;
+        } else {
+            p2UsernameDisplay.textContent = "Player 2";
+            p2MonstersEl.textContent = 0;
+            p2RemovedEl.textContent = 0;
+        }
     }
 }
 
 function updateTurnInfo() {
-    if (gameView.classList.contains('hidden')) return;
+    if (gameView.classList.contains('hidden') || !turnInfo) return;
     if (!currentPlayerId || !playerStats[currentPlayerId]) {
         turnInfo.textContent = "Waiting for game details...";
         return;
     }
 
-    const playerVisuals = playerStats[currentPlayerId]?.visuals || PLAYER_VISUAL_IDENTITIES[currentPlayerId];
+    const playerVisuals = PLAYER_VISUAL_IDENTITIES[currentPlayerId] || playerStats[currentPlayerId]?.visuals;
     const playerNameDisplay = getPlayerName(currentPlayerId);
     let turnMessage = `${playerNameDisplay}'s Turn`;
 
@@ -216,23 +244,28 @@ function updateTurnInfo() {
         }
     }
     turnInfo.textContent = turnMessage;
-    turnInfo.className = `text-center mb-4 text-xl ${playerVisuals?.uiTextClass || ''}`;
+    if (playerVisuals) {
+        turnInfo.className = `text-center mb-4 text-xl ${playerVisuals.uiTextClass}`;
+    } else {
+        turnInfo.className = `text-center mb-4 text-xl`; 
+    }
 }
 
 
 function updateEndTurnButtonState() {
-    if (gameView.classList.contains('hidden')) return;
+    if (gameView.classList.contains('hidden') || !endTurnBtn) return;
 
     const isMyTurn = currentPlayerId === localPlayerInfo.id;
-    endTurnBtn.disabled = !isMyTurn; 
+    endTurnBtn.disabled = !isMyTurn;
 
     monsterTypeButtons.forEach(btn => {
-        if (!isMyTurn || (playerStats[localPlayerInfo.id]?.setupComplete && allPlayersSetupComplete)) {
+        const localStats = playerStats[localPlayerInfo.id];
+        if (!isMyTurn || (localStats?.setupComplete && allPlayersSetupComplete)) {
             btn.disabled = true;
-        } else if (playerStats[localPlayerInfo.id] && !playerStats[localPlayerInfo.id]?.setupComplete) {
-            btn.disabled = (playerStats[localPlayerInfo.id]?.monstersOnBoard || 0) >= INITIAL_MONSTERS_PER_PLAYER || !!selectedMonsterOnBoard;
+        } else if (localStats && !localStats.setupComplete) {
+            btn.disabled = (localStats.monstersOnBoard || 0) >= INITIAL_MONSTERS_PER_PLAYER || !!selectedMonsterOnBoard;
         } else {
-            btn.disabled = true; 
+            btn.disabled = true;
         }
     });
 }
@@ -242,7 +275,7 @@ function onCellClick(x, y) {
         showMessage("Not connected to the server.");
         return;
     }
-    if (currentPlayerId !== localPlayerInfo.id) {
+    if (currentPlayerId !== localPlayerInfo.id) { 
         showMessage("It's not your turn!");
         return;
     }
@@ -253,7 +286,7 @@ function onCellClick(x, y) {
 
     const currentLocalPlayerStats = playerStats[localPlayerInfo.id];
 
-    if (!allPlayersSetupComplete && currentLocalPlayerStats && !currentLocalPlayerStats.setupComplete) { 
+    if (!allPlayersSetupComplete && currentLocalPlayerStats && !currentLocalPlayerStats.setupComplete) {
         if (placementMode && selectedMonsterType) {
             socket.emit('actionPlaceMonster', { gameId: gameId, type: selectedMonsterType, x, y });
             selectedMonsterType = null;
@@ -268,25 +301,24 @@ function onCellClick(x, y) {
         if (clickedCellMonster && clickedCellMonster.owner === localPlayerInfo.id && !clickedCellMonster.hasMovedThisTurn) {
             if (currentLocalPlayerStats && (currentLocalPlayerStats.monstersMovedThisTurn || 0) < (currentLocalPlayerStats.maxMonstersToMove || 5)) {
                 selectedMonsterOnBoard = clickedCellMonster;
-                placementMode = false; 
+                placementMode = false;
                 logMessage(`Selected your ${selectedMonsterOnBoard.type} at (${x},${y}). Click target square to move.`);
-                renderBoard(); 
+                renderBoard();
             } else {
                 showMessage("Move limit reached for this turn, or monster cannot move.");
             }
-        } else if (selectedMonsterOnBoard) { 
+        } else if (selectedMonsterOnBoard) {
             socket.emit('actionMoveMonster', { gameId: gameId, monsterId: selectedMonsterOnBoard.id, newX: x, newY: y });
-            selectedMonsterOnBoard = null; 
+            selectedMonsterOnBoard = null;
             renderBoard();
         } else {
-            showMessage("Select one of your monsters to move, or click a valid target square.");
         }
     }
 }
 
 function isValidMove(monster, targetX, targetY) {
     if (!monster || monster.hasMovedThisTurn) return false;
-    if (monster.owner !== localPlayerInfo.id) return false; 
+    if (monster.owner !== localPlayerInfo.id) return false;
 
     const dx = Math.abs(targetX - monster.x);
     const dy = Math.abs(targetY - monster.y);
@@ -297,10 +329,10 @@ function isValidMove(monster, targetX, targetY) {
     if (targetCellContent && targetCellContent.owner === monster.owner) {
         return false;
     }
-    if ((dx > 0 && dy === 0) || (dx === 0 && dy > 0)) { 
+    if ((dx > 0 && dy === 0) || (dx === 0 && dy > 0)) {
         return Math.max(dx, dy) <= MONSTER_MAX_MOVEMENT_RANGE;
     }
-    if (dx === dy && dx >= 1 && dx <= 2) { 
+    if (dx === dy && dx >= 1 && dx <= 2) {
         return true;
     }
     return false;
@@ -309,7 +341,6 @@ function isValidMove(monster, targetX, targetY) {
 monsterTypeButtons.forEach(button => {
     button.addEventListener('click', () => {
         if (currentPlayerId !== localPlayerInfo.id || !playerStats[localPlayerInfo.id] || (playerStats[localPlayerInfo.id].setupComplete && allPlayersSetupComplete)) {
-            showMessage("Cannot select monster type now.");
             return;
         }
         if (selectedMonsterOnBoard) clearSelection();
@@ -334,21 +365,23 @@ monsterTypeButtons.forEach(button => {
     });
 });
 
-endTurnBtn.addEventListener('click', () => {
-    if (!socket || !socket.connected) { showMessage("Not connected."); return; }
-    if (currentPlayerId !== localPlayerInfo.id) { showMessage("Not your turn."); return; }
-    if (!gameId) { showMessage("Not in a game."); return; }
+if (endTurnBtn) { 
+    endTurnBtn.addEventListener('click', () => {
+        if (!socket || !socket.connected) { showMessage("Not connected."); return; }
+        if (currentPlayerId !== localPlayerInfo.id) { showMessage("Not your turn."); return; }
+        if (!gameId) { showMessage("Not in a game."); return; }
 
-    const localStats = playerStats[localPlayerInfo.id];
-    if (localStats && !localStats.setupComplete && (localStats.monstersOnBoard || 0) < INITIAL_MONSTERS_PER_PLAYER) {
-        showMessage(`You must place ${INITIAL_MONSTERS_PER_PLAYER} monsters. You have placed ${localStats.monstersOnBoard || 0}.`);
-        return;
-    }
-    socket.emit('actionEndTurn', { gameId: gameId });
-});
+        const localStats = playerStats[localPlayerInfo.id];
+        if (localStats && !localStats.setupComplete && (localStats.monstersOnBoard || 0) < INITIAL_MONSTERS_PER_PLAYER) {
+            showMessage(`You must place ${INITIAL_MONSTERS_PER_PLAYER} monsters. You have placed ${localStats.monstersOnBoard || 0}.`);
+            return;
+        }
+        socket.emit('actionEndTurn', { gameId: gameId });
+    });
+}
 
 document.addEventListener('DOMContentLoaded', () => {
-    showMenuView(); 
+    showMenuView();
 
     if (connectBtn) {
         connectBtn.addEventListener('click', () => {
@@ -370,27 +403,50 @@ document.addEventListener('DOMContentLoaded', () => {
             socket.on('connect', () => {
                 console.log('Successfully connected to server with ID:', socket.id);
                 logMessage(`Connected! Registering username: ${enteredUsername}.`);
-                localPlayerInfo.username = enteredUsername; 
-                localPlayerInfo.id = socket.id;
+                localPlayerInfo.username = enteredUsername;
+                localPlayerInfo.id = socket.id; 
 
                 socket.emit('registerUser', { username: enteredUsername });
-                showLobbyView("Registered! Waiting for server response...");
             });
+
+            socket.on('initialStats', (data) => {
+                console.log('Received initial stats:', data);
+                if (totalGamesDisplay) totalGamesDisplay.textContent = data.totalGames || 0;
+
+                localPlayerInfo.username = data.username;
+
+                playerStats[data.username] = data.userStats;
+
+                updatePlayerStatsUI(); 
+
+                showLobbyView("Registered! Waiting for server instructions...");
+            });
+
 
             socket.on('disconnect', (reason) => {
                 console.log('Disconnected from server:', reason);
                 logMessage(`Disconnected: ${reason}. Please try to reconnect.`);
                 showMessage(`Disconnected from server: ${reason}.`);
-                showMenuView(); 
-                gameId = null; 
+                showMenuView();
+                gameId = null;
+                currentPlayerId = null;
+                boardState = Array(GRID_SIZE).fill(null).map(() => Array(GRID_SIZE).fill(null));
+                monsters = {};
+                allPlayersSetupComplete = false;
             });
 
             socket.on('connect_error', (err) => {
                 console.error('Connection failed:', err);
                 logMessage(`Connection Error: ${err.message}. Ensure server is running.`);
                 showMessage(`Could not connect to server: ${err.message}.`);
-                showMenuView(); 
-                if(socket) socket.disconnect(); 
+                showMenuView();
+                if(socket) socket.disconnect();
+            });
+
+            socket.on('registrationError', (data) => {
+                console.error('Registration Error:', data.message);
+                showMessage(`Registration Error: ${data.message}`);
+                showMenuView();
             });
 
         });
@@ -398,10 +454,10 @@ document.addEventListener('DOMContentLoaded', () => {
         console.error("Connect button not found!");
     }
 
-    updatePlayerStatsUI(); 
-    updateTurnInfo();      
-    updateEndTurnButtonState(); 
-    initializeBoard(); 
+    updatePlayerStatsUI();
+    updateTurnInfo();
+    updateEndTurnButtonState();
+    initializeBoard();
 
     logMessage("Welcome to Monster Mayhem! Please enter your username to join.");
 });
