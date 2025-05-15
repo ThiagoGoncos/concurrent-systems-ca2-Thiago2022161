@@ -15,10 +15,18 @@ const io = socketIo(server, {
 });
 
 let totalGamesPlayed = 0;
-let playerStats = {};
-let connectedUsers = {};
+let playerStats = {}; 
+let connectedUsers = {}; 
 
-app.use(express.static(path.join(__dirname)));
+app.use(express.static(path.join(__dirname, 'public')));
+app.get('/', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'index.html'), (err) => {
+        if (err) {
+            console.error("Error sending index.html:", err);
+            res.status(500).send("Error loading the game. Please check server logs for more details. Make sure index.html is in the 'public' folder.");
+        }
+    });
+});
 
 io.on('connection', (socket) => {
     console.log(`New client connected: ${socket.id}`);
@@ -33,7 +41,7 @@ io.on('connection', (socket) => {
 
         console.log(`Player '${username}' (Socket ID: ${socket.id}) attempting to register.`);
 
-        socket.username = username; 
+        socket.username = username;
         connectedUsers[socket.id] = username;
 
         if (!playerStats[username]) {
@@ -41,24 +49,23 @@ io.on('connection', (socket) => {
                 wins: 0,
                 losses: 0,
                 gamesPlayed: 0,
-                socketId: socket.id, 
+                socketId: socket.id,
             };
             console.log(`New player registered: ${username}. Initializing stats.`);
         } else {
-            playerStats[username].socketId = socket.id; 
+            playerStats[username].socketId = socket.id;
             console.log(`Player ${username} reconnected or opened new session. Updated socketId.`);
         }
 
         socket.emit('initialStats', {
             totalGames: totalGamesPlayed,
-            userStats: { 
+            userStats: { // Send a copy
                 wins: playerStats[username].wins,
                 losses: playerStats[username].losses,
                 gamesPlayed: playerStats[username].gamesPlayed,
             },
             username: username,
         });
-
         console.log(`Player '${username}' (ID: ${socket.id}) successfully registered and received initial stats.`);
     });
 
@@ -67,10 +74,10 @@ io.on('connection', (socket) => {
         if (username) {
             console.log(`Player '${username}' (ID: ${socket.id}) disconnected. Reason: ${reason}`);
             if (playerStats[username] && playerStats[username].socketId === socket.id) {
-                playerStats[username].socketId = null; 
+                playerStats[username].socketId = null;
                 console.log(`Socket ID for ${username} cleared.`);
             }
-            delete connectedUsers[socket.id]; 
+            delete connectedUsers[socket.id];
         } else {
             console.log(`Client ${socket.id} disconnected (was not registered or already cleaned up). Reason: ${reason}`);
         }
