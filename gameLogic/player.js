@@ -46,7 +46,7 @@ class Player {
 
     incrementRemovedCount() {
         this.removedCount++;
-        if (this.removedCount >= 10) {
+        if (this.removedCount >= this.maxRemovedMonsters) { 
             this.isEliminated = true;
         }
     }
@@ -68,7 +68,7 @@ class Player {
         this.monstersMovedThisTurnCount = 0;
         Object.values(this.monsters).forEach(monster => {
             if (monster && typeof monster.resetMoveState === 'function') {
-                monster.resetMoveState();
+                monster.resetMoveState(); 
             }
         });
     }
@@ -88,5 +88,4 @@ class Player {
         };
     }
 }
-
 module.exports = Player;

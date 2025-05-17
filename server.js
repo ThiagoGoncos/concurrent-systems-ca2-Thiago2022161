@@ -4,7 +4,7 @@ const socketIo = require('socket.io');
 const path = require('path');
 
 const Game = require('./gameLogic/game');
-const Player = require('./gameLogic/player'); 
+const Player = require('./gameLogic/player');
 
 const PORT = process.env.PORT || 3000;
 const GRID_SIZE = 10;
@@ -43,21 +43,21 @@ app.get('/', (req, res) => {
 });
 
 io.on('connection', (socket) => {
-    console.log(`New client connected: ${socket.id}`);
+    console.log(`[Server] New client connected: ${socket.id}`);
 
     socket.on('registerUser', (data) => {
         const username = data.username ? data.username.trim() : "";
         if (!username) {
             socket.emit('registrationError', { message: "Username cannot be empty." }); return;
         }
-        if (socket.username) { 
+        if (socket.username) {
             socket.emit('registrationError', { message: "You are already registered with this connection." }); return;
         }
 
         const existingPlayerDetails = playerStats[username];
         if (existingPlayerDetails && existingPlayerDetails.socketId && existingPlayerDetails.socketId !== socket.id) {
-            const isInActiveGame = Object.values(activeGames).some(game => game.players.some(p => p.id === username && game.getPlayerById(p.id)?.socketId === existingPlayerDetails.socketId));
-            if (isInActiveGame) {
+            const gameInstancePlayerIsIn = Object.values(activeGames).find(game => game.players.some(p => p.id === username && game.getPlayerById(p.id)?.socketId === existingPlayerDetails.socketId));
+            if (gameInstancePlayerIsIn && !gameInstancePlayerIsIn.isOver) { 
                 socket.emit('registrationError', { message: `User '${username}' is already in an active game.` }); return;
             }
         }
@@ -67,12 +67,12 @@ io.on('connection', (socket) => {
         if (!playerStats[username]) {
             playerStats[username] = { wins: 0, losses: 0, gamesPlayed: 0, socketId: socket.id };
         } else {
-            playerStats[username].socketId = socket.id; 
+            playerStats[username].socketId = socket.id;
         }
         socket.emit('initialStats', {
             totalGames: totalGamesPlayed, userStats: playerStats[username], username: username,
         });
-        console.log(`Player '${username}' (Socket ID: ${socket.id}) registered.`);
+        console.log(`[Server] Player '${username}' (Socket ID: ${socket.id}) registered.`);
 
         if (waitingPlayer) {
             if (waitingPlayer.id === socket.id || waitingPlayer.username === socket.username) {
@@ -81,19 +81,19 @@ io.on('connection', (socket) => {
             }
             const player1Socket = waitingPlayer;
             const player2Socket = socket;
-            waitingPlayer = null; 
+            waitingPlayer = null;
             gameIdCounter++;
             const gameId = 'game_' + gameIdCounter;
-            console.log(`Pairing ${player1Socket.username} (P1) with ${player2Socket.username} (P2) for game ${gameId}`);
+            console.log(`[Server] Pairing ${player1Socket.username} (P1) with ${player2Socket.username} (P2) for game ${gameId}`);
 
-            const p1 = new Player(player1Socket.id, player1Socket.username, PLAYER_EDGE_DEFINITIONS[0], 1); 
+            const p1 = new Player(player1Socket.id, player1Socket.username, PLAYER_EDGE_DEFINITIONS[0], 1);
             const p2 = new Player(player2Socket.id, player2Socket.username, PLAYER_EDGE_DEFINITIONS[1], 2);
 
             const newGame = new Game([p1, p2], gameId);
             activeGames[gameId] = newGame;
-            player1Socket.gameId = gameId; player2Socket.gameId = gameId; 
-            player1Socket.join(gameId); player2Socket.join(gameId); 
-            console.log(`Game ${gameId} created. Players ${p1.username} & ${p2.username} joined room.`);
+            player1Socket.gameId = gameId; player2Socket.gameId = gameId;
+            player1Socket.join(gameId); player2Socket.join(gameId);
+            console.log(`[Server] Game ${gameId} created. Players ${p1.username} & ${p2.username} joined room.`);
 
             totalGamesPlayed++;
             if(playerStats[p1.username]) playerStats[p1.username].gamesPlayed++;
@@ -101,19 +101,13 @@ io.on('connection', (socket) => {
 
             const initialGameState = newGame.getGameState();
             io.to(gameId).emit('gameStarted', initialGameState);
-            console.log(`Emitted 'gameStarted' for ${gameId}. Current player: ${initialGameState.currentPlayerId}`);
+            console.log(`[Server] Emitted 'gameStarted' for ${gameId}. Current player: ${initialGameState.currentPlayerId}`);
 
             Object.values(io.sockets.sockets).forEach(clientSocket => {
                 if (clientSocket.username && playerStats[clientSocket.username]) {
                     clientSocket.emit('globalStatsUpdate', {
                         totalGames: totalGamesPlayed,
-                        userStats: playerStats[clientSocket.username], 
-                        username: clientSocket.username
-                    });
-                } else if (clientSocket.username) { 
-                     clientSocket.emit('globalStatsUpdate', {
-                        totalGames: totalGamesPlayed,
-                        userStats: { wins: 0, losses: 0, gamesPlayed: 0 },
+                        userStats: playerStats[clientSocket.username],
                         username: clientSocket.username
                     });
                 }
@@ -122,16 +116,16 @@ io.on('connection', (socket) => {
         } else {
             waitingPlayer = socket;
             socket.emit('waitingForOpponent', { message: `Hi ${username}, waiting for another player...` });
-            console.log(`Player ${username} (Socket ID: ${socket.id}) is waiting.`);
+            console.log(`[Server] Player ${username} (Socket ID: ${socket.id}) is waiting.`);
         }
     });
 
     socket.on('disconnect', (reason) => {
-        const username = socket.username; 
+        const username = socket.username;
         const gameIdPlayerWasIn = socket.gameId;
 
         if (username) {
-            console.log(`Player '${username}' (ID: ${socket.id}) disconnected. Reason: ${reason}`);
+            console.log(`[Server] Player '${username}' (ID: ${socket.id}) disconnected. Reason: ${reason}`);
             if (playerStats[username] && playerStats[username].socketId === socket.id) {
                 playerStats[username].socketId = null;
             }
@@ -139,50 +133,59 @@ io.on('connection', (socket) => {
 
             if (waitingPlayer && waitingPlayer.id === socket.id) {
                 waitingPlayer = null;
-                console.log(`Player ${username} removed from waiting queue.`);
+                console.log(`[Server] Player ${username} removed from waiting queue.`);
             } else if (gameIdPlayerWasIn && activeGames[gameIdPlayerWasIn]) {
                 const game = activeGames[gameIdPlayerWasIn];
-                console.log(`Player ${username} disconnected from active game ${gameIdPlayerWasIn}.`);
+                console.log(`[Server] Player ${username} disconnected from active game ${gameIdPlayerWasIn}.`);
 
-                if (game && Array.isArray(game.players) && !game.isOver) { 
+                if (game && !game.isOver) {
                     const disconnectedPlayerObject = game.players.find(p => p.id === username);
                     const remainingPlayerObject = game.players.find(p => p.id !== username);
 
                     if (remainingPlayerObject && playerStats[remainingPlayerObject.id]) {
-                        console.log(`${remainingPlayerObject.id} wins game ${gameIdPlayerWasIn} by default due to ${username}'s disconnection.`);
+                        console.log(`[Server] ${remainingPlayerObject.id} wins game ${gameIdPlayerWasIn} by default due to ${username}'s disconnection.`);
                         playerStats[remainingPlayerObject.id].wins++;
                         if (disconnectedPlayerObject && playerStats[disconnectedPlayerObject.id]) {
                             playerStats[disconnectedPlayerObject.id].losses++;
                         }
-
                         game.isOver = true;
                         game.winner = remainingPlayerObject.id;
 
-                        const opponentSocket = playerStats[remainingPlayerObject.id].socketId ? io.sockets.sockets.get(playerStats[remainingPlayerObject.id].socketId) : null;
-                        if (opponentSocket) {
-                            opponentSocket.emit('gameOver', {
-                                winner: remainingPlayerObject.id,
-                                reason: `${username} disconnected.`,
-                                finalGameState: game.getGameState()
-                            });
-                        }
-
-                        Object.values(io.sockets.sockets).forEach(clientSocket => {
-                            if (clientSocket.username && playerStats[clientSocket.username]) {
-                                clientSocket.emit('globalStatsUpdate', {
-                                    totalGames: totalGamesPlayed,
-                                    userStats: playerStats[clientSocket.username],
-                                    username: clientSocket.username
+                        const opponentSocketId = playerStats[remainingPlayerObject.id].socketId;
+                        if (opponentSocketId) {
+                            const opponentSocket = io.sockets.sockets.get(opponentSocketId);
+                            if (opponentSocket) {
+                                opponentSocket.emit('gameOver', {
+                                    winner: remainingPlayerObject.id,
+                                    reason: `${username} disconnected.`,
+                                    finalGameState: game.getGameState()
                                 });
                             }
+                        }
+                        Object.values(io.sockets.sockets).forEach(clientSocket => {
+                             if (clientSocket.username && playerStats[clientSocket.username]) {
+                                clientSocket.emit('globalStatsUpdate', { totalGames: totalGamesPlayed, userStats: playerStats[clientSocket.username], username: clientSocket.username });
+                            }
                         });
+                        delete activeGames[gameIdPlayerWasIn];
+                        console.log(`[Server] Game ${gameIdPlayerWasIn} removed after disconnection resolution.`);
+                    } else if (remainingPlayerObject) {
+                        game.isOver = true;
+                        console.log(`[Server] Game ${gameIdPlayerWasIn} marked as over due to disconnection, but opponent details unclear for win assignment.`);
+                        delete activeGames[gameIdPlayerWasIn];
+                        console.log(`[Server] Game ${gameIdPlayerWasIn} removed.`);
+                    } else {
+                        console.log(`[Server] Game ${gameIdPlayerWasIn} ending due to disconnection, no clear remaining player.`);
+                        delete activeGames[gameIdPlayerWasIn];
+                        console.log(`[Server] Game ${gameIdPlayerWasIn} removed.`);
                     }
+                } else if (game && game.isOver) {
+                    console.log(`[Server] Player ${username} disconnected from already concluded game ${gameIdPlayerWasIn}.`);
+                    if(activeGames[gameIdPlayerWasIn]) delete activeGames[gameIdPlayerWasIn];
                 }
-                delete activeGames[gameIdPlayerWasIn];
-                console.log(`Game ${gameIdPlayerWasIn} removed or was already concluded.`);
             }
         } else {
-            console.log(`Client ${socket.id} disconnected (was not fully registered or username not set). Reason: ${reason}`);
+            console.log(`[Server] Client ${socket.id} disconnected (was not fully registered). Reason: ${reason}`);
         }
         delete socket.gameId;
         delete socket.username;
@@ -208,7 +211,7 @@ io.on('connection', (socket) => {
         const playerId = socket.username;
          if (game && playerId === game.currentPlayerId && game.allPlayersSetupComplete) {
             const result = game.moveMonster(playerId, data.monsterId, data.newX, data.newY);
-            io.to(data.gameId).emit('gameStateUpdate', game.getGameState());
+            io.to(data.gameId).emit('gameStateUpdate', game.getGameState()); 
             if (result && result.message && !result.success) {
                 socket.emit('actionError', { message: result.message });
             }
@@ -226,9 +229,11 @@ io.on('connection', (socket) => {
         const playerId = socket.username;
         if (game && playerId === game.currentPlayerId) {
             const result = game.endTurn(playerId);
-            if (result.success) {
-                io.to(data.gameId).emit('gameStateUpdate', game.getGameState());
-                console.log(`Turn ended for ${playerId}. New turn for ${game.currentPlayerId} in game ${data.gameId}`);
+            io.to(data.gameId).emit('gameStateUpdate', game.getGameState());
+            if (result.gameEnded) {
+                console.log(`[Server] Turn ended for ${playerId}. Game Over. Winner: ${game.winner}`);
+            } else if (result.success) {
+                console.log(`[Server] Turn ended for ${playerId}. New turn for ${game.currentPlayerId} in game ${data.gameId}`);
             } else {
                  socket.emit('actionError', { message: result.message || "Could not end turn." });
             }

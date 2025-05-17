@@ -14,11 +14,11 @@ let currentPlayerId = null;
 let selectedMonsterType = null;
 let selectedMonsterOnBoard = null;
 let boardState = Array(GRID_SIZE).fill(null).map(() => Array(GRID_SIZE).fill(null));
-let playerStats = {}; 
+let playerStats = {};
 let menuPlayerStats = {};
 let placementMode = false;
 let allPlayersSetupComplete = false;
-let localPlayerInfo = { id: null, username: null, socketId: null, playerOrder: null }; 
+let localPlayerInfo = { id: null, username: null, socketId: null, playerOrder: null };
 let gameId = null;
 
 const menuView = document.getElementById('menu-view');
@@ -70,22 +70,22 @@ function showGameView() {
     lobbyView.classList.add('hidden');
     gameView.classList.remove('hidden');
     console.log(`[Client - ${localPlayerInfo.username || 'Core'}] Showing Game View`);
-    initializeBoard(); 
+    initializeBoard();
 }
 
-function getPlayerName(pId) { 
+function getPlayerName(pId) {
     if (playerStats[pId] && playerStats[pId].username) {
         return playerStats[pId].username;
     }
     if (localPlayerInfo && localPlayerInfo.id === pId) {
         return localPlayerInfo.username;
     }
-    return pId || "Player Desconhecido";
+    return pId || "Unknown Player";
 }
 function logMessage(message) {
     if (!gameLog) return;
     const p = document.createElement('p'); p.textContent = message;
-    while (gameLog.childNodes.length > 50) { 
+    while (gameLog.childNodes.length > 50) {
         gameLog.removeChild(gameLog.firstChild);
     }
     gameLog.appendChild(p); gameLog.scrollTop = gameLog.scrollHeight;
@@ -99,7 +99,7 @@ if (messageOkBtn) messageOkBtn.addEventListener('click', () => { if (messageBox)
 function clearSelection() {
     selectedMonsterType = null; selectedMonsterOnBoard = null; placementMode = false;
     monsterTypeButtons.forEach(btn => btn.classList.remove('selected-type'));
-    if (!gameView.classList.contains('hidden')) renderBoard(); 
+    if (!gameView.classList.contains('hidden')) renderBoard();
 }
 
 function initializeBoard() {
@@ -112,7 +112,8 @@ function initializeBoard() {
             cell.addEventListener('click', () => onCellClick(x, y));
             gameBoard.appendChild(cell);
         }
-    }}
+    }
+}
 
 function renderBoard() {
     if (gameView.classList.contains('hidden') || !gameBoard) return;
@@ -124,7 +125,7 @@ function renderBoard() {
     cells.forEach(cell => {
         const x = parseInt(cell.dataset.x); const y = parseInt(cell.dataset.y);
         const monsterData = boardState[y] ? boardState[y][x] : null;
-        cell.innerHTML = ''; cell.className = 'cell'; 
+        cell.innerHTML = ''; cell.className = 'cell';
 
         if (uiP1DataForBoard && uiP1DataForBoard.edge && uiP1DataForBoard.visualIdentity &&
             ((uiP1DataForBoard.edge.type === 'row' && y === uiP1DataForBoard.edge.index) ||
@@ -140,12 +141,15 @@ function renderBoard() {
         if (monsterData && monsterData.type && monsterData.owner) {
             const monsterEmojiSpan = document.createElement('span');
             monsterEmojiSpan.textContent = MONSTER_EMOJIS[monsterData.type] || '?';
-            const ownerDisplayData = playerStats[monsterData.owner]; 
+            const ownerDisplayData = playerStats[monsterData.owner];
             if (ownerDisplayData && ownerDisplayData.visualIdentity) {
                 cell.classList.add(ownerDisplayData.visualIdentity.cellBgClass);
                 monsterEmojiSpan.classList.add(ownerDisplayData.visualIdentity.monsterTextClass);
             } else { cell.classList.add('occupied-by-default'); }
             cell.appendChild(monsterEmojiSpan);
+            if (monsterData.hasMovedThisTurn) {
+                cell.classList.add('monster-moved'); 
+            }
         }
         if (selectedMonsterOnBoard && selectedMonsterOnBoard.x === x && selectedMonsterOnBoard.y === y) cell.classList.add('selected');
         else if (selectedMonsterOnBoard && isValidMove(selectedMonsterOnBoard, x, y)) cell.classList.add('valid-move');
@@ -157,12 +161,12 @@ function updateMenuStatsUI() {
     if (playerStatsDisplay && localPlayerInfo.username) {
         const stats = menuPlayerStats[localPlayerInfo.username];
         if (stats) {
-            playerStatsDisplay.innerHTML = `<span class="font-bold text-teal-400">${localPlayerInfo.username}</span> (Vitórias: ${stats.wins || 0} / Derrotas: ${stats.losses || 0})`;
-        } else { 
-            playerStatsDisplay.innerHTML = `<span class="font-bold text-teal-400">${localPlayerInfo.username}</span> (Vitórias: 0 / Derrotas: 0)`;
+            playerStatsDisplay.innerHTML = `<span class="font-bold text-teal-400">${localPlayerInfo.username}</span> (Wins: ${stats.wins || 0} / Losses: ${stats.losses || 0})`;
+        } else {
+            playerStatsDisplay.innerHTML = `<span class="font-bold text-teal-400">${localPlayerInfo.username}</span> (Wins: 0 / Losses: 0)`;
         }
-    } else if (playerStatsDisplay) { 
-        playerStatsDisplay.innerHTML = `<span class="font-bold text-teal-400">N/A</span> (Vitórias: 0 / Derrotas: 0)`;
+    } else if (playerStatsDisplay) {
+        playerStatsDisplay.innerHTML = `<span class="font-bold text-teal-400">N/A</span> (Wins: 0 / Losses: 0)`;
     }
 }
 
@@ -171,9 +175,6 @@ function updateInGamePlayerDisplays() {
 
     const uiP1Data = Object.values(playerStats).find(p => p && p.playerOrder === 1);
     const uiP2Data = Object.values(playerStats).find(p => p && p.playerOrder === 2);
-
-    console.log(`[Client - ${localPlayerInfo.username}] updateInGamePlayerDisplays - Dados para slot UI P1 (playerOrder 1):`, uiP1Data ? JSON.parse(JSON.stringify(uiP1Data)) : "NÃO ENCONTRADO");
-    console.log(`[Client - ${localPlayerInfo.username}] updateInGamePlayerDisplays - Dados para slot UI P2 (playerOrder 2):`, uiP2Data ? JSON.parse(JSON.stringify(uiP2Data)) : "NÃO ENCONTRADO");
 
     if (p1UsernameDisplay && p1MonstersEl && p1RemovedEl) {
         if (uiP1Data && uiP1Data.username) {
@@ -184,8 +185,8 @@ function updateInGamePlayerDisplays() {
                 const h2 = p1UsernameDisplay.parentElement.querySelector('h2');
                 if(h2) h2.className = `text-xl ${uiP1Data.visualIdentity.uiTextClass}`;
             }
-        } else { 
-            p1UsernameDisplay.textContent = "Jogador 1";
+        } else {
+            p1UsernameDisplay.textContent = "Player 1";
             p1MonstersEl.textContent = "0";
             p1RemovedEl.textContent = "0";
             if (p1UsernameDisplay.parentElement) {
@@ -204,8 +205,8 @@ function updateInGamePlayerDisplays() {
                 const h2 = p2UsernameDisplay.parentElement.querySelector('h2');
                 if(h2) h2.className = `text-xl ${uiP2Data.visualIdentity.uiTextClass}`;
             }
-        } else { 
-            p2UsernameDisplay.textContent = "Jogador 2"; 
+        } else {
+            p2UsernameDisplay.textContent = "Player 2";
             p2MonstersEl.textContent = "0";
             p2RemovedEl.textContent = "0";
             if (p2UsernameDisplay.parentElement) {
@@ -219,21 +220,21 @@ function updateInGamePlayerDisplays() {
 function updateTurnInfo() {
     if (gameView.classList.contains('hidden') || !turnInfo) return;
     if (!currentPlayerId || !playerStats[currentPlayerId]) {
-        turnInfo.textContent = "Aguardando detalhes do jogo..."; return;
+        turnInfo.textContent = "Waiting for game details..."; return;
     }
-    const currentTurnPlayerGameStats = playerStats[currentPlayerId]; 
+    const currentTurnPlayerGameStats = playerStats[currentPlayerId];
     const playerVisuals = currentTurnPlayerGameStats?.visualIdentity;
 
     const playerNameDisplay = getPlayerName(currentPlayerId);
-    let turnMessage = `${playerNameDisplay}, é sua vez`;
+    let turnMessage = `${playerNameDisplay}'s Turn`;
 
     if (currentTurnPlayerGameStats) {
         if (!allPlayersSetupComplete && !currentTurnPlayerGameStats.setupComplete) {
-            turnMessage += ` (Setup: ${currentTurnPlayerGameStats.monstersOnBoardCount || 0}/${INITIAL_MONSTERS_PER_PLAYER} monstros)`;
+            turnMessage += ` (Setup: ${currentTurnPlayerGameStats.monstersOnBoardCount || 0}/${INITIAL_MONSTERS_PER_PLAYER} monsters)`;
         } else if (allPlayersSetupComplete) {
-            turnMessage += ` (${currentTurnPlayerGameStats.monstersMovedThisTurn || 0}/${currentTurnPlayerGameStats.maxMonstersToMove || 5} monstros movidos)`;
+            turnMessage += ` (${currentTurnPlayerGameStats.monstersMovedThisTurn || 0}/${currentTurnPlayerGameStats.maxMonstersToMove || 5} monsters moved)`;
         } else if (currentTurnPlayerGameStats.setupComplete && !allPlayersSetupComplete) {
-            turnMessage += ` (Posicionamento completo. Aguardando oponente...)`;
+            turnMessage += ` (Placement complete. Waiting for opponent...)`;
         }
     }
     turnInfo.textContent = turnMessage;
@@ -248,36 +249,36 @@ function updateEndTurnButtonState() {
 
     const localGameStats = playerStats[localPlayerInfo.id];
     monsterTypeButtons.forEach(btn => {
-        if (!localGameStats) { btn.disabled = true; return; } 
+        if (!localGameStats) { btn.disabled = true; return; }
 
         if (!isMyTurn || (localGameStats.setupComplete && allPlayersSetupComplete)) {
-            btn.disabled = true; 
-        } else if (!localGameStats.setupComplete) { 
+            btn.disabled = true;
+        } else if (!localGameStats.setupComplete) {
             btn.disabled = (localGameStats.monstersOnBoardCount || 0) >= INITIAL_MONSTERS_PER_PLAYER || !!selectedMonsterOnBoard;
-        } else { 
+        } else {
             btn.disabled = true;
         }
     });
 }
 
 function onCellClick(x, y) {
-    if (!socket || !socket.connected) { showMessage("Não conectado ao servidor."); return; }
+    if (!socket || !socket.connected) { showMessage("Not connected to server."); return; }
     const localGameStats = playerStats[localPlayerInfo.id];
-    if (!localGameStats) { showMessage("Dados do jogador local não encontrados."); return; }
-    if (currentPlayerId !== localPlayerInfo.id) { showMessage("Não é sua vez!"); return; }
-    if (!gameId) { showMessage("Não está em um jogo."); return; }
+    if (!localGameStats) { showMessage("Local player data not found."); return; }
+    if (currentPlayerId !== localPlayerInfo.id) { showMessage("Not your turn!"); return; }
+    if (!gameId) { showMessage("Not in a game."); return; }
 
-    if (!allPlayersSetupComplete && !localGameStats.setupComplete) { 
+    if (!allPlayersSetupComplete && !localGameStats.setupComplete) {
         if (placementMode && selectedMonsterType) {
             socket.emit('actionPlaceMonster', { gameId: gameId, type: selectedMonsterType, x, y });
-        } else { showMessage("Selecione um tipo de monstro para posicionar."); }
-    } else if (allPlayersSetupComplete) { 
+        } else { showMessage("Select a monster type to place."); }
+    } else if (allPlayersSetupComplete) {
         const clickedCellMonsterData = boardState[y] ? boardState[y][x] : null;
 
-        if (selectedMonsterOnBoard) { 
-            if (selectedMonsterOnBoard.x === x && selectedMonsterOnBoard.y === y) { 
+        if (selectedMonsterOnBoard) {
+            if (selectedMonsterOnBoard.x === x && selectedMonsterOnBoard.y === y) {
                 clearSelection();
-                logMessage("Monstro deselecionado.");
+                logMessage("Monster deselected.");
             } else if (isValidMove(selectedMonsterOnBoard, x, y)) {
                 socket.emit('actionMoveMonster', {
                     gameId: gameId,
@@ -285,34 +286,32 @@ function onCellClick(x, y) {
                     newX: x, newY: y
                 });
             } else {
-                showMessage("Movimento inválido para o monstro selecionado.");
+                showMessage("Invalid move for the selected monster.");
             }
-        } else { 
+        } else {
             if (clickedCellMonsterData && clickedCellMonsterData.owner === localPlayerInfo.id) {
                 if (!clickedCellMonsterData.hasMovedThisTurn) {
                     if (localGameStats.monstersMovedThisTurn < localGameStats.maxMonstersToMove) {
                         selectedMonsterOnBoard = { ...clickedCellMonsterData, x, y, id: clickedCellMonsterData.id };
-                        placementMode = false; 
-                        logMessage(`Monstro ${selectedMonsterOnBoard.type} (ID: ${selectedMonsterOnBoard.id}) selecionado em (${x},${y}). Clique em uma célula válida para mover.`);
-                        renderBoard(); 
+                        placementMode = false;
+                        logMessage(`Monster ${selectedMonsterOnBoard.type} (ID: ${selectedMonsterOnBoard.id}) selected at (${x},${y}). Click a valid cell to move.`);
+                        renderBoard();
                     } else {
-                        showMessage("Você atingiu o limite de movimentos de monstros para este turno.");
+                        showMessage("You have reached your monster move limit for this turn.");
                     }
                 } else {
-                    showMessage("Este monstro já se moveu neste turno.");
+                    showMessage("This monster has already moved this turn.");
                 }
             } else if (clickedCellMonsterData) {
-                showMessage("Você só pode selecionar seus próprios monstros.");
-            } else {
+                showMessage("You can only select your own monsters.");
             }
         }
-    } else { 
-        showMessage("Aguardando o outro jogador completar o posicionamento inicial.");
+    } else {
+        showMessage("Waiting for the other player to complete initial placement.");
     }
 }
 
 function isValidMove(monster, targetX, targetY) {
-
     if (!monster || monster.owner !== localPlayerInfo.id) return false;
     const dx = Math.abs(targetX - monster.x);
     const dy = Math.abs(targetY - monster.y);
@@ -320,14 +319,14 @@ function isValidMove(monster, targetX, targetY) {
 
     const targetCellContent = boardState[targetY] ? boardState[targetY][targetX] : null;
 
-    if (targetCellContent && targetCellContent.owner === localPlayerInfo.id) { 
+    if (targetCellContent && targetCellContent.owner === localPlayerInfo.id) {
         return false;
     }
-    
-    if ((dx > 0 && dy === 0) || (dx === 0 && dy > 0)) { 
+
+    if ((dx > 0 && dy === 0) || (dx === 0 && dy > 0)) {
         return Math.max(dx, dy) <= MONSTER_MAX_MOVEMENT_RANGE;
     }
-    if (dx === dy && dx >= 1 && dx <= 2) { 
+    if (dx === dy && dx >= 1 && dx <= 2) {
         return true;
     }
     return false;
@@ -344,70 +343,64 @@ monsterTypeButtons.forEach(button => {
 
         if (!localGameStats.setupComplete && (localGameStats.monstersOnBoardCount || 0) < INITIAL_MONSTERS_PER_PLAYER) {
             const type = button.dataset.type;
-            if (selectedMonsterType === type) { 
+            if (selectedMonsterType === type) {
                 clearSelection();
-                logMessage(`Tipo ${type} deselecionado.`);
+                logMessage(`Type ${type} deselected.`);
             } else {
                 selectedMonsterType = type;
                 placementMode = true;
                 monsterTypeButtons.forEach(btn => btn.classList.remove('selected-type'));
                 button.classList.add('selected-type');
-                logMessage(`Tipo ${type} selecionado para posicionamento. Clique em uma casa válida na sua borda.`);
+                logMessage(`Type ${type} selected for placement. Click a valid cell on your edge.`);
             }
         } else if (!localGameStats.setupComplete) {
-             showMessage(`Você já posicionou os ${INITIAL_MONSTERS_PER_PLAYER} monstros iniciais.`);
-        } else {}
-        updateEndTurnButtonState(); 
+             showMessage(`You have already placed the ${INITIAL_MONSTERS_PER_PLAYER} initial monsters.`);
+        }
+        updateEndTurnButtonState();
     });
 });
 
 if (endTurnBtn) endTurnBtn.addEventListener('click', () => {
-    if (!socket || !socket.connected) { showMessage("Não conectado."); return; }
+    if (!socket || !socket.connected) { showMessage("Not connected."); return; }
     const localGameStats = playerStats[localPlayerInfo.id];
-    if (!localGameStats || currentPlayerId !== localPlayerInfo.id ) { showMessage("Não é sua vez ou dados do jogador ausentes."); return; }
-    if (!gameId) { showMessage("Não está em um jogo."); return; }
+    if (!localGameStats || currentPlayerId !== localPlayerInfo.id ) { showMessage("Not your turn or player data missing."); return; }
+    if (!gameId) { showMessage("Not in a game."); return; }
 
     if (!localGameStats.setupComplete && (localGameStats.monstersOnBoardCount || 0) < INITIAL_MONSTERS_PER_PLAYER) {
-        showMessage(`Você deve posicionar todos os ${INITIAL_MONSTERS_PER_PLAYER} monstros antes de finalizar o turno de setup.`); return;
+        showMessage(`You must place all ${INITIAL_MONSTERS_PER_PLAYER} monsters before ending the setup turn.`); return;
     }
     socket.emit('actionEndTurn', { gameId: gameId });
-    clearSelection(); 
+    clearSelection();
 });
 
 function processGameData(data) {
-    const clientId = localPlayerInfo.username || 'Desconhecido';
-    console.log(`[Client - ${clientId}] processGameData - Dados BRUTOS recebidos do servidor:`, JSON.parse(JSON.stringify(data)));
+    const clientId = localPlayerInfo.username || 'Unknown';
+    console.log(`[Client - ${clientId}] processGameData - RAW data received from server:`, JSON.parse(JSON.stringify(data)));
 
-    if (!data || !Array.isArray(data.players) || data.players.length === 0) { 
-        console.error(`[Client - ${clientId}] processGameData - Dados de jogadores inválidos ou ausentes:`, data.players);
-        if (data.players && data.players.length === 1 && data.players[0].id === localPlayerInfo.id) {
-        } else if (data.players && data.players.length >= 2) {
-        } else {
-        }
+    if (!data || !Array.isArray(data.players) || data.players.length === 0) {
+        console.warn(`[Client - ${clientId}] processGameData - Invalid or empty players array received:`, data.players);
     }
 
-    gameId = data.gameId || gameId; 
-    boardState = data.board || boardState;
+    gameId = data.gameId || gameId;
+    boardState = data.board || boardState; 
     currentPlayerId = data.currentPlayerId || currentPlayerId;
     allPlayersSetupComplete = data.allPlayersSetupComplete !== undefined ? data.allPlayersSetupComplete : allPlayersSetupComplete;
 
-    const newPlayerStats = {}; 
+    const newPlayerStats = {};
 
     if (data.players && data.players.length > 0) {
         const playersWithNumericOrder = data.players.map(p => ({...p, playerOrderNum: parseInt(p.playerOrder, 10) || 0 }));
         const sortedPlayers = playersWithNumericOrder.sort((a, b) => a.playerOrderNum - b.playerOrderNum);
-        console.log(`[Client - ${clientId}] processGameData - Jogadores ORDENADOS por playerOrderNum:`, JSON.parse(JSON.stringify(sortedPlayers)));
+        console.log(`[Client - ${clientId}] processGameData - Players SORTED by playerOrderNum:`, JSON.parse(JSON.stringify(sortedPlayers)));
 
         sortedPlayers.forEach(p_server => {
-            if (p_server && p_server.id) { 
-                newPlayerStats[p_server.id] = {
-                    ...p_server,
-                };
+            if (p_server && p_server.id) {
+                newPlayerStats[p_server.id] = { ...p_server };
                 if (localPlayerInfo.id === p_server.id) {
-                    localPlayerInfo.playerOrder = p_server.playerOrder; 
+                    localPlayerInfo.playerOrder = p_server.playerOrder;
                 }
             } else {
-                console.warn(`[Client - ${clientId}] processGameData - Jogador inválido recebido do servidor:`, p_server);
+                console.warn(`[Client - ${clientId}] processGameData - Invalid player data received from server:`, p_server);
             }
         });
     }
@@ -415,25 +408,28 @@ function processGameData(data) {
     if (Object.keys(newPlayerStats).length > 0) {
         playerStats = newPlayerStats;
     } else if (data.players && data.players.length > 0) {
-        console.warn(`[Client - ${clientId}] processGameData - newPlayerStats ficou vazio apesar de data.players ter conteúdo. Mantendo playerStats antigo.`);
+        console.warn(`[Client - ${clientId}] processGameData - newPlayerStats is empty despite data.players having content. Retaining old playerStats.`);
     }
 
-
-    console.log(`[Client - ${clientId}] processGameData - playerOrder LOCAL atualizado para:`, localPlayerInfo.playerOrder);
-    console.log(`[Client - ${clientId}] processGameData - playerStats FINAL para o jogo:`, JSON.parse(JSON.stringify(playerStats)));
+    console.log(`[Client - ${clientId}] processGameData - LOCAL playerOrder updated to:`, localPlayerInfo.playerOrder);
+    console.log(`[Client - ${clientId}] processGameData - FINAL playerStats for game:`, JSON.parse(JSON.stringify(playerStats)));
 
     const p1ForUI = Object.values(playerStats).find(p => p.playerOrder === 1);
     const p2ForUI = Object.values(playerStats).find(p => p.playerOrder === 2);
 
-    if (p1ForUI) {
+    if (p1ForUI && playerStats[p1ForUI.id]) {
         playerStats[p1ForUI.id].visualIdentity = PLAYER_VISUAL_IDENTITIES[CONCEPTUAL_P1_VISUAL_ID];
-        console.log(`[Client - ${clientId}] processGameData - Atribuído P1 Visual a:`, p1ForUI.id);
-    }
-    if (p2ForUI) {
-        playerStats[p2ForUI.id].visualIdentity = PLAYER_VISUAL_IDENTITIES[CONCEPTUAL_P2_VISUAL_ID];
-        console.log(`[Client - ${clientId}] processGameData - Atribuído P2 Visual a:`, p2ForUI.id);
+        console.log(`[Client - ${clientId}] processGameData - Assigned P1 Visual to:`, p1ForUI.id);
+    } else if (p1ForUI) {
+        console.warn(`[Client - ${clientId}] processGameData - Found p1ForUI by order, but not in playerStats by ID:`, p1ForUI.id);
     }
 
+    if (p2ForUI && playerStats[p2ForUI.id]) {
+        playerStats[p2ForUI.id].visualIdentity = PLAYER_VISUAL_IDENTITIES[CONCEPTUAL_P2_VISUAL_ID];
+        console.log(`[Client - ${clientId}] processGameData - Assigned P2 Visual to:`, p2ForUI.id);
+    } else if (p2ForUI) {
+        console.warn(`[Client - ${clientId}] processGameData - Found p2ForUI by order, but not in playerStats by ID:`, p2ForUI.id);
+    }
     return true;
 }
 
@@ -441,17 +437,17 @@ document.addEventListener('DOMContentLoaded', () => {
     showMenuView();
     if (connectBtn) connectBtn.addEventListener('click', () => {
         const enteredUsername = usernameInput.value.trim();
-        if (enteredUsername === "") { showMessage("Por favor, insira um nome de usuário."); return; }
-        connectBtn.disabled = true; connectBtn.textContent = "Conectando...";
-        logMessage(`Tentando conectar como ${enteredUsername}...`);
+        if (enteredUsername === "") { showMessage("Please enter a username."); return; }
+        connectBtn.disabled = true; connectBtn.textContent = "Connecting...";
+        logMessage(`Attempting to connect as ${enteredUsername}...`);
 
         if (socket && socket.connected) socket.disconnect();
         socket = io({ reconnectionAttempts: 3, timeout: 5000 });
 
         socket.on('connect', () => {
-            console.log(`[Client - ${enteredUsername}] Conectado ao servidor:`, socket.id);
-            logMessage(`Conectado! Registrando como ${enteredUsername}.`);
-            localPlayerInfo.username = enteredUsername; 
+            console.log(`[Client - ${enteredUsername}] Connected to server:`, socket.id);
+            logMessage(`Connected! Registering as ${enteredUsername}.`);
+            localPlayerInfo.username = enteredUsername;
             localPlayerInfo.socketId = socket.id;
             socket.emit('registerUser', { username: enteredUsername });
         });
@@ -468,24 +464,24 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         socket.on('waitingForOpponent', (data) => {
-            console.log(`[Client - ${localPlayerInfo.username}] Aguardando oponente:`, data.message);
+            console.log(`[Client - ${localPlayerInfo.username}] Waiting for opponent:`, data.message);
             showLobbyView(data.message);
         });
 
         socket.on('gameStarted', (data) => {
-            console.log(`[Client - ${localPlayerInfo.username}] Jogo iniciado! Dados BRUTOS:`, JSON.parse(JSON.stringify(data)));
+            console.log(`[Client - ${localPlayerInfo.username}] Game started! RAW Data:`, JSON.parse(JSON.stringify(data)));
             const processedOk = processGameData(data);
             if (!processedOk) {
-                console.error(`[Client - ${localPlayerInfo.username}] Falha ao processar dados de gameStarted.`);
-                showLobbyView("Erro ao inicializar o jogo. Por favor, tente novamente.");
+                console.error(`[Client - ${localPlayerInfo.username}] Failed to process gameStarted data.`);
+                showLobbyView("Error initializing game. Please try again.");
                 return;
             }
 
             const opponentData = Object.values(playerStats).find(p => p.id !== localPlayerInfo.id);
-            const opponentUsernameForLog = opponentData ? opponentData.username : "Oponente";
+            const opponentUsernameForLog = opponentData ? opponentData.username : "Opponent";
 
-            logMessage(`Jogo ${gameId} iniciado! Seu oponente: ${opponentUsernameForLog}.`);
-            logMessage(`É a vez de ${getPlayerName(currentPlayerId)}.`);
+            logMessage(`Game ${gameId} started! Your opponent: ${opponentUsernameForLog}.`);
+            logMessage(`It's ${getPlayerName(currentPlayerId)}'s turn.`);
 
             showGameView();
             renderBoard();
@@ -496,13 +492,13 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         socket.on('gameStateUpdate', (data) => {
-            console.log(`[Client - ${localPlayerInfo.username}] GameState Update Recebido. Dados BRUTOS:`, JSON.parse(JSON.stringify(data)));
+            console.log(`[Client - ${localPlayerInfo.username}] GameState Update Received. RAW Data:`, JSON.parse(JSON.stringify(data)));
             if(!gameId || data.gameId !== gameId) {
-                console.warn(`[Client - ${localPlayerInfo.username}] gameStateUpdate para jogo irrelevante ou gameId não corresponde. Ignorado.`); return;
+                console.warn(`[Client - ${localPlayerInfo.username}] gameStateUpdate for irrelevant game or gameId mismatch. Ignored.`); return;
             }
             const processedOk = processGameData(data);
             if (!processedOk) {
-                 console.error(`[Client - ${localPlayerInfo.username}] Falha ao processar dados de gameStateUpdate.`);
+                 console.error(`[Client - ${localPlayerInfo.username}] Failed to process gameStateUpdate data.`);
                  return;
             }
 
@@ -536,11 +532,11 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         socket.on('globalStatsUpdate', (data) => {
-            console.log(`[Client - ${localPlayerInfo.username}] Atualização de estatísticas globais:`, JSON.parse(JSON.stringify(data)));
+            console.log(`[Client - ${localPlayerInfo.username}] Global stats update:`, JSON.parse(JSON.stringify(data)));
             if (data.totalGames !== undefined) {
                 menuPlayerStats.totalGamesPlayedGlobally = data.totalGames;
             }
-            if (data.username && data.userStats) { 
+            if (data.username && data.userStats) {
                  if (!menuPlayerStats[data.username]) menuPlayerStats[data.username] = {};
                  Object.assign(menuPlayerStats[data.username], data.userStats);
             }
@@ -548,13 +544,13 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         socket.on('gameOver', (data) => {
-            console.log(`[Client - ${localPlayerInfo.username}] Fim de Jogo:`, JSON.parse(JSON.stringify(data)));
+            console.log(`[Client - ${localPlayerInfo.username}] Game Over:`, JSON.parse(JSON.stringify(data)));
             allPlayersSetupComplete = true;
-            let message = `Fim de Jogo! `;
+            let message = `Game Over! `;
             if (data.winner) {
-                message += (data.winner === localPlayerInfo.id) ? "Você venceu!" : `${getPlayerName(data.winner)} venceu!`;
+                message += (data.winner === localPlayerInfo.id) ? "You won!" : `${getPlayerName(data.winner)} won!`;
             } else {
-                message += "Empate ou terminou inesperadamente.";
+                message += "It's a draw or ended unexpectedly.";
             }
             if (data.reason) message += ` (${data.reason})`;
 
@@ -564,37 +560,37 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (gameView.classList.contains('hidden')) return;
                 showMenuView();
                 gameId = null;
-                playerStats = {}; 
-                localPlayerInfo.playerOrder = null; 
+                playerStats = {};
+                localPlayerInfo.playerOrder = null;
             }, 7000);
         });
 
         socket.on('actionError', (data) => {
             showMessage(data.message);
-            console.warn(`[Client - ${localPlayerInfo.username}] Erro de Ação:`, data.message);
-            if (data.message.toLowerCase().includes("não é sua vez") || data.message.toLowerCase().includes("jogo não encontrado")) {
+            console.warn(`[Client - ${localPlayerInfo.username}] Action Error:`, data.message);
+            if (data.message.toLowerCase().includes("not your turn") || data.message.toLowerCase().includes("game not found")) {
                 clearSelection();
             }
         });
         socket.on('matchmakingError', (data) => {
-             console.error(`[Client - ${localPlayerInfo.username}] Erro de Matchmaking:`, data.message);
-             showMessage(`Erro de Matchmaking: ${data.message}`);
+             console.error(`[Client - ${localPlayerInfo.username}] Matchmaking Error:`, data.message);
+             showMessage(`Matchmaking Error: ${data.message}`);
              if(connectBtn) { connectBtn.disabled = false; connectBtn.textContent = "Join / Start Game"; }
              showMenuView();
         });
         socket.on('registrationError', (data) => {
-            console.error(`[Client - ${localPlayerInfo.username}] Erro de Registro:`, data.message);
-            showMessage(`Erro de Registro: ${data.message}`);
+            console.error(`[Client - ${localPlayerInfo.username}] Registration Error:`, data.message);
+            showMessage(`Registration Error: ${data.message}`);
             if(connectBtn) { connectBtn.disabled = false; connectBtn.textContent = "Join / Start Game"; }
             showMenuView();
             if(socket) socket.disconnect();
         });
 
         socket.on('disconnect', (reason) => {
-            console.log(`[Client - ${localPlayerInfo.username || 'Desconectado'}] Desconectado do servidor:`, reason);
-            logMessage(`Desconectado: ${reason}.`);
-            if (reason !== "io server disconnect" && reason !== "io client disconnect") { 
-                 showMessage(`Desconectado do servidor. Por favor, reconecte se necessário.`);
+            console.log(`[Client - ${localPlayerInfo.username || 'Disconnected'}] Disconnected from server:`, reason);
+            logMessage(`Disconnected: ${reason}.`);
+            if (reason !== "io server disconnect" && reason !== "io client disconnect") {
+                 showMessage(`Disconnected from server. Please rejoin if needed.`);
             }
             showMenuView();
             gameId = null;
@@ -606,9 +602,9 @@ document.addEventListener('DOMContentLoaded', () => {
             clearSelection();
         });
         socket.on('connect_error', (err) => {
-            console.error(`[Client - ${localPlayerInfo.username || 'Conectando'}] Erro de conexão:`, err);
-            logMessage(`Erro de Conexão: ${err.message}.`);
-            showMessage(`Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.`);
+            console.error(`[Client - ${localPlayerInfo.username || 'Connecting'}] Connection error:`, err);
+            logMessage(`Connection Error: ${err.message}.`);
+            showMessage(`Could not connect to the server. Please check your connection and try again.`);
             showMenuView();
             if(socket) socket.disconnect();
             if (connectBtn) { connectBtn.disabled = false; connectBtn.textContent = "Join / Start Game"; }
@@ -619,5 +615,5 @@ document.addEventListener('DOMContentLoaded', () => {
     updateMenuStatsUI();
     updateTurnInfo();
     updateEndTurnButtonState();
-    logMessage("Bem-vindo ao Monster Mayhem! Insira seu nome de usuário para entrar ou iniciar um jogo.");
+    logMessage("Welcome to Monster Mayhem! Enter your username to join or start a game.");
 });
