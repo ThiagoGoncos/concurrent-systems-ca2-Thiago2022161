@@ -34,11 +34,20 @@ class Game {
                 p.nextMonsterIdSuffix = 0;
                 p.resetTurnState();
             });
-            this.determineFirstPlayer();
+            const playerWithOrder1 = this.players.find(p => p.playerOrder === 1);
+            if (playerWithOrder1) {
+                this.currentPlayerId = playerWithOrder1.id;
+            } else if (this.players.length > 0) { 
+                this.currentPlayerId = this.players[0].id;
+            }
+            this.logEvent(`Setup phase: First turn for Game ${this.gameId} determined: ${this.currentPlayerId}`);
+            const firstPlayer = this.getPlayerById(this.currentPlayerId);
+            if (firstPlayer) firstPlayer.resetTurnState();
+
         } else {
             this.logEvent(`Game ${this.gameId} created with an incorrect number of players: ${this.players.length}.`);
         }
-        this.checkAllPlayersSetup();
+        this.checkAllPlayersSetup(); 
     }
 
     logEvent(message) {
@@ -55,31 +64,18 @@ class Game {
         return this.players.find(p => p.id === playerId);
     }
 
-    determineFirstPlayer() {
-        if (this.players.length < 2) {
-            this.currentPlayerId = this.players[0] ? this.players[0].id : null;
-            this.logEvent(`Cannot properly determine first player with ${this.players.length} player(s).`);
-            return;
-        }
-        const player1 = this.players[0];
-        const player2 = this.players[1];
-        const p1MonsterCount = player1.getMonsterCount();
-        const p2MonsterCount = player2.getMonsterCount();
-
-        if (p1MonsterCount < p2MonsterCount) this.currentPlayerId = player1.id;
-        else if (p2MonsterCount < p1MonsterCount) this.currentPlayerId = player2.id;
-        else this.currentPlayerId = this.players[Math.floor(Math.random() * 2)].id;
-        this.logEvent(`First turn for Game ${this.gameId} determined: ${this.currentPlayerId}`);
-        const firstPlayer = this.getPlayerById(this.currentPlayerId);
-        if (firstPlayer) firstPlayer.resetTurnState();
-    }
-
     checkAllPlayersSetup() {
         if (this.players.length === 2) {
+            const wasAlreadyComplete = this.allPlayersSetupComplete;
             this.allPlayersSetupComplete = this.players.every(p => p.setupComplete);
-            if (this.allPlayersSetupComplete) {
+            if (this.allPlayersSetupComplete && !wasAlreadyComplete) { 
                 this.logEvent("All players have completed setup. Main game phase begins!");
-                this.determineNextPlayer();
+                this.currentPlayerId = this.players[Math.floor(Math.random() * this.players.length)].id;
+                this.logEvent(`Main game: First turn for Game ${this.gameId} determined: ${this.currentPlayerId}`);
+                const firstMainPlayer = this.getPlayerById(this.currentPlayerId);
+                if (firstMainPlayer) firstMainPlayer.resetTurnState();
+                this.round = 1;
+                this.logEvent(`Starting Round ${this.round}`);
             }
         } else {
             this.allPlayersSetupComplete = false;
@@ -191,9 +187,7 @@ class Game {
         }
 
         const attackerSurvived = !attackerRemoved;
-
         this.checkGameEndConditions();
-
         return {
             combatOccurred: true,
             attackerSurvived: attackerSurvived,
@@ -254,9 +248,7 @@ class Game {
 
         if (defenderInstance && defenderInstance.ownerId !== playerId) {
             this.logEvent(`${playerId} moves ${monsterToMove.type} (ID: ${monsterId}) from (${oldX},${oldY}) to engage ${defenderInstance.type} (ID: ${defenderInstance.id}) at (${newX},${newY}).`);
-
             const combatResult = this.resolveCombat(monsterToMove, defenderInstance);
-
             if (combatResult.attackerSurvived && combatResult.defenderRemoved) {
                 this.board.removeMonsterAt(oldX, oldY);
                 this.board.setMonsterAt(newX, newY, monsterToMove);
@@ -277,7 +269,6 @@ class Game {
                 this.logEvent(message);
                 return { success: true, message: message, combatResult: combatResult };
             }
-
         } else if (defenderInstance && defenderInstance.ownerId === playerId) {
             message = `Cannot move to a cell already occupied by another of your monsters (${newX},${newY}).`;
             this.logEvent(message);
@@ -304,9 +295,7 @@ class Game {
                 this.logEvent(`Player ${player.id} has been eliminated! (${player.removedCount} monsters removed).`);
             }
         });
-
         const activePlayers = this.players.filter(p => !p.isEliminated);
-
         if (this.players.length >= 2 && activePlayers.length === 1) {
             this.isOver = true;
             this.winner = activePlayers[0].id;
@@ -319,76 +308,68 @@ class Game {
     }
 
     determineNextPlayer() {
-        if (this.isOver) { 
+        if (this.isOver) {
              this.logEvent("DetermineNextPlayer: Game is over, no next player.");
              return;
         }
-        if (this.players.length < 2) { 
+        if (this.players.length < 2) {
             this.logEvent("DetermineNextPlayer: Not enough players to determine next.");
             return;
         }
 
-
         const eligiblePlayers = this.players.filter(p => !p.isEliminated);
         if (eligiblePlayers.length === 0) {
             this.logEvent("No eligible players remaining. Game might be a draw or error.");
-            this.isOver = true;
+            this.isOver = true; 
+            this.checkGameEndConditions(); 
             return;
         }
         if (eligiblePlayers.length === 1) {
-            if (!this.isOver) { 
+            if (!this.isOver) {
                 this.winner = eligiblePlayers[0].id;
                 this.isOver = true;
-                this.logEvent(`Game over! Winner determined: ${this.winner}`);
+                this.logEvent(`Game over! Winner determined by elimination: ${this.winner}`);
             }
             return;
         }
 
-        if (this.allPlayersSetupComplete) {
-            eligiblePlayers.sort((a, b) => {
-                const countA = a.getMonsterCount();
-                const countB = b.getMonsterCount();
-                if (countA !== countB) {
-                    return countA - countB;
-                }
-                return Math.random() - 0.5;
-            });
-            this.currentPlayerId = eligiblePlayers[0].id;
-        } else {
-            const currentPlayerObject = this.getPlayerById(this.currentPlayerId);
-            let currentPlayerIndex = -1;
-            if (currentPlayerObject) {
-                 currentPlayerIndex = this.players.findIndex(p => p.id === currentPlayerObject.id);
-            } else if (this.players.length > 0) { 
-                currentPlayerIndex = -1; 
-            }
+        let currentPlayerIndexInFullList = this.players.findIndex(p => p.id === this.currentPlayerId);
 
-
-            let nextPlayerIndex = (currentPlayerIndex + 1) % this.players.length;
-            let safetyBreak = 0; 
-            while(this.players[nextPlayerIndex].isEliminated && safetyBreak < this.players.length) {
-                nextPlayerIndex = (nextPlayerIndex + 1) % this.players.length;
-                safetyBreak++;
-            }
-
-            if (this.players[nextPlayerIndex].isEliminated && eligiblePlayers.length === 1) {
-                this.currentPlayerId = eligiblePlayers[0].id;
-            } else if (!this.players[nextPlayerIndex].isEliminated) {
-                this.currentPlayerId = this.players[nextPlayerIndex].id;
+        if (currentPlayerIndexInFullList === -1 && this.players.length > 0) {
+            const playerOrder1 = this.players.find(p => p.playerOrder === 1 && !p.isEliminated);
+            if (playerOrder1) {
+                currentPlayerIndexInFullList = this.players.findIndex(p => p.id === playerOrder1.id);
             } else {
-                this.logEvent("Error in turn determination: No valid next player found.");
-                this.isOver = true; 
-                return;
+                 currentPlayerIndexInFullList = 0; 
+            }
+             this.logEvent(`Current player ID ${this.currentPlayerId} not found in list or starting new sequence, defaulting index to ${currentPlayerIndexInFullList}`);
+        }
+
+
+        let nextPlayerIdToSet = null;
+        for (let i = 1; i <= this.players.length; i++) {
+            const nextPotentialIndex = (currentPlayerIndexInFullList + i) % this.players.length;
+            const potentialNextPlayer = this.players[nextPotentialIndex];
+            if (potentialNextPlayer && !potentialNextPlayer.isEliminated) {
+                nextPlayerIdToSet = potentialNextPlayer.id;
+                break;
             }
         }
 
-        const nextPlayerObject = this.getPlayerById(this.currentPlayerId);
-        if (nextPlayerObject) {
-            nextPlayerObject.resetTurnState();
-            this.logEvent(`Next turn for: ${this.currentPlayerId}. Monsters reset for movement.`);
+        if (nextPlayerIdToSet) {
+            this.currentPlayerId = nextPlayerIdToSet;
+            const nextPlayerObject = this.getPlayerById(this.currentPlayerId);
+            if (nextPlayerObject) {
+                nextPlayerObject.resetTurnState();
+                this.logEvent(`Next turn for: ${this.currentPlayerId}. Monsters reset for movement.`);
+            } else {
+                this.logEvent(`Critical Error: Next player ID ${this.currentPlayerId} set, but player object not found during alternation.`);
+                this.isOver = true;
+            }
         } else {
-            this.logEvent(`Critical Error: Next player ID ${this.currentPlayerId} set, but player object not found.`);
-            this.isOver = true; 
+            this.logEvent("Error in turn determination: No valid next player found through alternation.");
+            this.isOver = true;
+            this.checkGameEndConditions(); 
         }
     }
 
@@ -410,28 +391,44 @@ class Game {
         if (!this.allPlayersSetupComplete && !player.setupComplete && player.getMonsterCount() >= INITIAL_MONSTERS_PER_PLAYER) {
             player.setupComplete = true;
             this.logEvent(`${playerId} confirmed setup completion.`);
-            this.checkAllPlayersSetup();
+            this.checkAllPlayersSetup(); 
         }
 
         if (this.isOver) {
-            this.logEvent("The game ended (detected before determining next player).");
+            this.logEvent("The game ended (detected before/during determining next player).");
             return { success: true, newCurrentPlayerId: this.winner, gameEnded: true };
         }
 
         const oldCurrentPlayerId = this.currentPlayerId;
-        this.determineNextPlayer();
+        if (this.allPlayersSetupComplete) { 
+            this.determineNextPlayer();
+            if (this.isOver) {
+                this.logEvent("The game ended after determining the next player.");
+                return { success: true, newCurrentPlayerId: this.winner, gameEnded: true };
+            }
 
-        if (this.isOver) {
-            this.logEvent("The game ended after determining the next player.");
-            return { success: true, newCurrentPlayerId: this.winner, gameEnded: true };
+            const newCurrentPlayerObject = this.getPlayerById(this.currentPlayerId);
+            const oldCurrentPlayerObject = this.getPlayerById(oldCurrentPlayerId);
+
+            if (newCurrentPlayerObject && oldCurrentPlayerObject &&
+                newCurrentPlayerObject.playerOrder === 1 && oldCurrentPlayerObject.playerOrder !== 1) {
+                this.round++;
+                this.logEvent(`Starting Round ${this.round}`);
+            }
+        } else { 
+             const currentPlayerIndex = this.players.findIndex(p => p.id === this.currentPlayerId);
+             let nextPlayerIndex = (currentPlayerIndex + 1) % this.players.length;
+             let safety = 0;
+             while(this.players[nextPlayerIndex].isEliminated && safety < this.players.length) {
+                 nextPlayerIndex = (nextPlayerIndex + 1) % this.players.length;
+                 safety++;
+             }
+             this.currentPlayerId = this.players[nextPlayerIndex].id;
+             const nextPlayerObject = this.getPlayerById(this.currentPlayerId);
+             if(nextPlayerObject) nextPlayerObject.resetTurnState();
+             this.logEvent(`Next turn (setup phase): ${this.currentPlayerId}.`);
         }
 
-        if (this.currentPlayerId !== oldCurrentPlayerId &&
-            this.allPlayersSetupComplete && 
-            this.players.findIndex(p => p.id === this.currentPlayerId) < this.players.findIndex(p => p.id === oldCurrentPlayerId)) {
-            this.round++;
-            this.logEvent(`Starting Round ${this.round}`);
-        }
 
         return { success: true, newCurrentPlayerId: this.currentPlayerId };
     }
