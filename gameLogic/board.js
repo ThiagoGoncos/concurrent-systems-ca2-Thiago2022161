@@ -18,7 +18,7 @@ class Board {
 
     setMonsterAt(x, y, monsterInstance) {
         if (this.isValidCoordinate(x, y)) {
-            this.grid[y][x] = monsterInstance; 
+            this.grid[y][x] = monsterInstance;
             if (monsterInstance && typeof monsterInstance.setPosition === 'function') {
                 monsterInstance.setPosition(x, y);
             }
@@ -31,7 +31,7 @@ class Board {
         if (this.isValidCoordinate(x, y)) {
             const monster = this.grid[y][x];
             this.grid[y][x] = null;
-            return monster; 
+            return monster;
         }
         return null;
     }
@@ -62,7 +62,7 @@ class Board {
                 monsterInstance ? {
                     id: monsterInstance.id,
                     type: monsterInstance.type,
-                    owner: monsterInstance.ownerId 
+                    owner: monsterInstance.ownerId
                 } : null
             )
         );
