@@ -450,7 +450,7 @@ class Game {
         return { success: true, newCurrentPlayerId: this.currentPlayerId };
     }
 
-    getGameState() {
+    getGameState(perspectivePlayerId) {
         const playersPublicData = this.players.map(player =>
             player && typeof player.getPublicData === 'function' ? player.getPublicData() : { id: player?.id || 'unknown' }
         );
@@ -459,6 +459,9 @@ class Game {
             row.map((monsterCell, x) => {
                 if (monsterCell) {
                     const monsterInstance = this.board.getMonsterAt(x,y);
+                    if (!this.allPlayersSetupComplete && perspectivePlayerId && monsterInstance.ownerId !== perspectivePlayerId) {
+                        return null; 
+                    }
                     return {
                         ...monsterCell,
                         hasMovedThisTurn: monsterInstance ? monsterInstance.hasMovedThisTurn : false

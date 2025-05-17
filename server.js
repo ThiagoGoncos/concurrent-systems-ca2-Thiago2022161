@@ -42,6 +42,16 @@ app.get('/', (req, res) => {
     });
 });
 
+function broadcastGameState(gameInstance) {
+    if (!gameInstance) return;
+    gameInstance.players.forEach(player => {
+        const playerSocket = io.sockets.sockets.get(player.socketId);
+        if (playerSocket) {
+            playerSocket.emit('gameStateUpdate', gameInstance.getGameState(player.id));
+        }
+    });
+}
+
 function broadcastGlobalStatsUpdate() {
     console.log("[Server] Broadcasting global stats update to all clients.");
     Object.values(io.sockets.sockets).forEach(clientSocket => {
@@ -105,7 +115,7 @@ function handleGameOver(gameInstance) {
     });
 
     const finalGameStateForClient = {
-        ...gameInstance.getGameState(),
+        ...gameInstance.getGameState(null), // For gameOver, send full board state to all
         players: finalPlayersDataForClient,
         totalGamesPlayed: totalGamesPlayed
     };
@@ -204,9 +214,13 @@ io.on('connection', (socket) => {
             if(playerStats[p1.username]) playerStats[p1.username].gamesPlayed++; else console.warn("P1 stats missing on game start");
             if(playerStats[p2.username]) playerStats[p2.username].gamesPlayed++; else console.warn("P2 stats missing on game start");
 
-            const initialGameState = newGame.getGameState();
-            io.to(gameId).emit('gameStarted', initialGameState);
-            console.log(`[Server] Emitted 'gameStarted' for ${gameId}. Current player: ${initialGameState.currentPlayerId}`);
+            newGame.players.forEach(player => {
+                const currentSocket = io.sockets.sockets.get(player.socketId);
+                if (currentSocket) {
+                    currentSocket.emit('gameStarted', newGame.getGameState(player.id));
+                }
+            });
+            console.log(`[Server] Emitted 'gameStarted' for ${gameId}. Current player: ${newGame.currentPlayerId}`);
             broadcastGlobalStatsUpdate();
 
         } else {
@@ -266,7 +280,7 @@ io.on('connection', (socket) => {
             } else if (result.message) {
                 socket.emit('actionError', { message: result.message });
             }
-            io.to(data.gameId).emit('gameStateUpdate', game.getGameState());
+            broadcastGameState(game);
             if (game.isOver) {
                 handleGameOver(game);
             }
@@ -291,7 +305,7 @@ io.on('connection', (socket) => {
             } else if (result.message) {
                 socket.emit('actionError', { message: result.message });
             }
-            io.to(data.gameId).emit('gameStateUpdate', game.getGameState());
+            broadcastGameState(game);
             if (game.isOver) {
                 handleGameOver(game);
             }
@@ -317,7 +331,7 @@ io.on('connection', (socket) => {
             } else if (result.message) {
                  socket.emit('actionError', { message: result.message });
             }
-            io.to(data.gameId).emit('gameStateUpdate', game.getGameState());
+            broadcastGameState(game);
             if (game.isOver) {
                 handleGameOver(game);
             }

@@ -29,7 +29,7 @@
                 </div>
                 <div class="mt-4 text-center text-slate-300">
                     <h3 class="text-lg mb-2 section-title">Your Statistics</h3>
-                    <p id="player-stats-display"><span class="font-bold text-teal-400">N/A</span> (Wins: 0 / Losses: 0)</p>
+                    <p id="player-stats-display"><span class="font-bold text-teal-400">N/A</span> (Wins: 0 / Losses: 0 / Played: 0)</p>
                 </div>
             </div>
         </div>
@@ -48,14 +48,16 @@
             <h1 class="text-4xl mb-6 text-center page-title">Monster Mayhem - In Game</h1>
             <div class="player-info-container flex flex-col md:flex-row justify-between mb-4 gap-4">
                 <div id="player1-info" class="player-info flex-1">
-                    <h2 class="text-xl player1-text-style">Player 1 (<span id="p1-username-display"></span>)</h2>
+                    <h2 class="text-xl player1-text-style">Player 1 (<span id="p1-username-display">Name</span>)</h2>
                     <p>Monsters on board: <span id="p1-monsters">0</span></p>
                     <p>Monsters removed: <span id="p1-removed">0</span></p>
+                    <p class="text-sm mt-1">Overall: W: <span id="p1-global-wins">0</span> / L: <span id="p1-global-losses">0</span> / P: <span id="p1-global-games">0</span></p>
                 </div>
                 <div id="player2-info" class="player-info flex-1">
-                    <h2 class="text-xl player2-text-style">Player 2 (<span id="p2-username-display"></span>)</h2>
+                    <h2 class="text-xl player2-text-style">Player 2 (<span id="p2-username-display">Name</span>)</h2>
                     <p>Monsters on board: <span id="p2-monsters">0</span></p>
                     <p>Monsters removed: <span id="p2-removed">0</span></p>
+                    <p class="text-sm mt-1">Overall: W: <span id="p2-global-wins">0</span> / L: <span id="p2-global-losses">0</span> / P: <span id="p2-global-games">0</span></p>
                 </div>
             </div>
 
@@ -64,7 +66,7 @@
             </div>
 
             <div id="game-board" class="game-board mx-auto mb-6">
-                </div>
+            </div>
 
             <div class="controls-container flex flex-col md:flex-row justify-center items-center gap-4 mb-4">
                 <div class="flex gap-2">
@@ -79,15 +81,17 @@
                 <h3 class="text-lg mb-2 text-center section-title">Game Log</h3>
                 <div id="game-log" class="game-log">
                     <p>Game started. Player 1's turn.</p>
-                    </div>
+                </div>
             </div>
         </div>
 
-    </div> <div id="message-box" class="message-box hidden">
+    </div>
+    <div id="message-box" class="message-box hidden">
         <p id="message-text"></p>
         <button id="message-ok-btn">OK</button>
     </div>
 
-    <script src="/socket.io/socket.io.js"></script> <script src="client.js" defer></script>
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="client.js" defer></script>
 </body>
 </html>

@@ -33,12 +33,21 @@ const playerStatsDisplay = document.getElementById('player-stats-display');
 const lobbyMessage = document.getElementById('lobby-message');
 const gameBoard = document.getElementById('game-board');
 const turnInfo = document.getElementById('turn-info');
+
 const p1UsernameDisplay = document.getElementById('p1-username-display');
 const p1MonstersEl = document.getElementById('p1-monsters');
 const p1RemovedEl = document.getElementById('p1-removed');
+const p1GlobalWinsEl = document.getElementById('p1-global-wins');
+const p1GlobalLossesEl = document.getElementById('p1-global-losses');
+const p1GlobalGamesEl = document.getElementById('p1-global-games');
+
 const p2UsernameDisplay = document.getElementById('p2-username-display');
 const p2MonstersEl = document.getElementById('p2-monsters');
 const p2RemovedEl = document.getElementById('p2-removed');
+const p2GlobalWinsEl = document.getElementById('p2-global-wins');
+const p2GlobalLossesEl = document.getElementById('p2-global-losses');
+const p2GlobalGamesEl = document.getElementById('p2-global-games');
+
 const gameLog = document.getElementById('game-log');
 const monsterTypeButtons = [
     document.getElementById('vampire-btn'),
@@ -205,12 +214,24 @@ function updateInGamePlayerDisplays() {
                 const h2 = p1UsernameDisplay.parentElement.querySelector('h2');
                 if(h2) h2.className = `text-xl ${uiP1Data.visualIdentity.uiTextClass}`;
             }
+            if (menuPlayerStats[uiP1Data.id]) {
+                if(p1GlobalWinsEl) p1GlobalWinsEl.textContent = menuPlayerStats[uiP1Data.id].wins || 0;
+                if(p1GlobalLossesEl) p1GlobalLossesEl.textContent = menuPlayerStats[uiP1Data.id].losses || 0;
+                if(p1GlobalGamesEl) p1GlobalGamesEl.textContent = menuPlayerStats[uiP1Data.id].gamesPlayed || 0;
+            } else {
+                if(p1GlobalWinsEl) p1GlobalWinsEl.textContent = '0';
+                if(p1GlobalLossesEl) p1GlobalLossesEl.textContent = '0';
+                if(p1GlobalGamesEl) p1GlobalGamesEl.textContent = '0';
+            }
         } else {
             p1UsernameDisplay.textContent = "Player 1"; p1MonstersEl.textContent = "0"; p1RemovedEl.textContent = "0";
             if (p1UsernameDisplay.parentElement) {
                  const h2 = p1UsernameDisplay.parentElement.querySelector('h2');
                  if(h2) h2.className = `text-xl ${PLAYER_VISUAL_IDENTITIES[CONCEPTUAL_P1_VISUAL_ID].uiTextClass}`;
             }
+            if(p1GlobalWinsEl) p1GlobalWinsEl.textContent = '0';
+            if(p1GlobalLossesEl) p1GlobalLossesEl.textContent = '0';
+            if(p1GlobalGamesEl) p1GlobalGamesEl.textContent = '0';
         }
     }
 
@@ -223,12 +244,24 @@ function updateInGamePlayerDisplays() {
                 const h2 = p2UsernameDisplay.parentElement.querySelector('h2');
                 if(h2) h2.className = `text-xl ${uiP2Data.visualIdentity.uiTextClass}`;
             }
+            if (menuPlayerStats[uiP2Data.id]) {
+                if(p2GlobalWinsEl) p2GlobalWinsEl.textContent = menuPlayerStats[uiP2Data.id].wins || 0;
+                if(p2GlobalLossesEl) p2GlobalLossesEl.textContent = menuPlayerStats[uiP2Data.id].losses || 0;
+                if(p2GlobalGamesEl) p2GlobalGamesEl.textContent = menuPlayerStats[uiP2Data.id].gamesPlayed || 0;
+            } else {
+                if(p2GlobalWinsEl) p2GlobalWinsEl.textContent = '0';
+                if(p2GlobalLossesEl) p2GlobalLossesEl.textContent = '0';
+                if(p2GlobalGamesEl) p2GlobalGamesEl.textContent = '0';
+            }
         } else {
             p2UsernameDisplay.textContent = "Player 2"; p2MonstersEl.textContent = "0"; p2RemovedEl.textContent = "0";
             if (p2UsernameDisplay.parentElement) {
                 const h2 = p2UsernameDisplay.parentElement.querySelector('h2');
                 if(h2) h2.className = `text-xl ${PLAYER_VISUAL_IDENTITIES[CONCEPTUAL_P2_VISUAL_ID].uiTextClass}`;
             }
+            if(p2GlobalWinsEl) p2GlobalWinsEl.textContent = '0';
+            if(p2GlobalLossesEl) p2GlobalLossesEl.textContent = '0';
+            if(p2GlobalGamesEl) p2GlobalGamesEl.textContent = '0';
         }
     }
 }
@@ -237,18 +270,26 @@ function updateTurnInfo() {
     if (!currentPlayerId || !playerStats[currentPlayerId]) {
         turnInfo.textContent = "Waiting for game details..."; return;
     }
+
+    const localPGameStats = playerStats[localPlayerInfo.id];
     const currentTurnPlayerGameStats = playerStats[currentPlayerId];
     const playerVisuals = currentTurnPlayerGameStats?.visualIdentity;
     const playerNameDisplay = getPlayerNameFromGameState(currentPlayerId, Object.values(playerStats));
     let turnMessage = `${playerNameDisplay}'s Turn`;
 
     if (currentTurnPlayerGameStats) {
-        if (!allPlayersSetupComplete && !currentTurnPlayerGameStats.setupComplete) {
-            turnMessage += ` (Setup: ${currentTurnPlayerGameStats.monstersOnBoardCount || 0}/${INITIAL_MONSTERS_PER_PLAYER} monsters)`;
+        if (!allPlayersSetupComplete) {
+            if (currentPlayerId === localPlayerInfo.id && !localPGameStats.setupComplete) {
+                turnMessage += ` (Setup: ${localPGameStats.monstersOnBoardCount || 0}/${INITIAL_MONSTERS_PER_PLAYER} monsters)`;
+            } else if (currentPlayerId !== localPlayerInfo.id && localPGameStats.setupComplete && !currentTurnPlayerGameStats.setupComplete) {
+                turnMessage = `${currentTurnPlayerGameStats.username || 'Opponent'} is placing monsters. Please wait...`;
+            } else if (currentPlayerId !== localPlayerInfo.id && !localPGameStats.setupComplete && !currentTurnPlayerGameStats.setupComplete) {
+                turnMessage = `${currentTurnPlayerGameStats.username || 'Opponent'} is placing monsters. Please wait for your turn to set up.`;
+             } else if (localPGameStats.setupComplete && currentTurnPlayerGameStats.setupComplete && !allPlayersSetupComplete) {
+                turnMessage = "Waiting for server to start the game..."; 
+            }
         } else if (allPlayersSetupComplete) {
             turnMessage += ` (${currentTurnPlayerGameStats.monstersMovedThisTurn || 0}/${currentTurnPlayerGameStats.maxMonstersToMove || 5} monsters moved)`;
-        } else if (currentTurnPlayerGameStats.setupComplete && !allPlayersSetupComplete) {
-            turnMessage += ` (Placement complete. Waiting for opponent...)`;
         }
     }
     turnInfo.textContent = turnMessage;
@@ -506,6 +547,9 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!menuPlayerStats[data.username]) menuPlayerStats[data.username] = {};
             Object.assign(menuPlayerStats[data.username], data.userStats);
             updateMenuStatsUI();
+            if (!gameView.classList.contains('hidden')) {
+                updateInGamePlayerDisplays();
+            }
         });
         socket.on('waitingForOpponent', (data) => {
             showLobbyView(data.message);
@@ -642,6 +686,9 @@ document.addEventListener('DOMContentLoaded', () => {
             if (data.username && data.userStats) {
                  if (!menuPlayerStats[data.username]) menuPlayerStats[data.username] = {};
                  Object.assign(menuPlayerStats[data.username], data.userStats);
+            }
+            if (!gameView.classList.contains('hidden')) {
+                updateInGamePlayerDisplays();
             }
             if (!menuView.classList.contains('hidden') || (data.username === localPlayerInfo.username)) {
                 updateMenuStatsUI();
