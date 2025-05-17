@@ -133,6 +133,75 @@ class Game {
         return { success: false, message: "Failed to set monster on board." };
     }
 
+    resolveCombat(attacker, defender) {
+        this.logEvent(`Combat started between Attacker ${attacker.type} (ID: ${attacker.id}, Owner: ${attacker.ownerId}) and Defender ${defender.type} (ID: ${defender.id}, Owner: ${defender.ownerId}) at (${defender.x}, ${defender.y})`);
+
+        let attackerRemoved = false;
+        let defenderRemoved = false;
+        const attackerOwner = this.getPlayerById(attacker.ownerId);
+        const defenderOwner = this.getPlayerById(defender.ownerId);
+
+        if (!attackerOwner || !defenderOwner) {
+            this.logEvent("Error: Combat involved a player not found.");
+            return { combatOccurred: true, attackerSurvived: !!attackerOwner, defenderRemoved: !defenderOwner, attackerWasRemoved: !attackerOwner };
+        }
+
+        if (attacker.type === defender.type) {
+            attackerRemoved = true;
+            defenderRemoved = true;
+            this.logEvent(`Clash of two ${attacker.type}s. Both are removed.`);
+        } else {
+            if (attacker.type === 'vampire' && defender.type === 'werewolf') {
+                defenderRemoved = true;
+                this.logEvent(`Vampire (Attacker) defeats Werewolf (Defender). Werewolf removed.`);
+            } else if (attacker.type === 'werewolf' && defender.type === 'ghost') {
+                defenderRemoved = true;
+                this.logEvent(`Werewolf (Attacker) defeats Ghost (Defender). Ghost removed.`);
+            } else if (attacker.type === 'ghost' && defender.type === 'vampire') {
+                defenderRemoved = true;
+                this.logEvent(`Ghost (Attacker) defeats Vampire (Defender). Vampire removed.`);
+            }
+            else if (attacker.type === 'werewolf' && defender.type === 'vampire') {
+                attackerRemoved = true;
+                this.logEvent(`Vampire (Defender) defeats Werewolf (Attacker). Attacker Werewolf removed.`);
+            } else if (attacker.type === 'ghost' && defender.type === 'werewolf') {
+                attackerRemoved = true;
+                this.logEvent(`Werewolf (Defender) defeats Ghost (Attacker). Attacker Ghost removed.`);
+            } else if (attacker.type === 'vampire' && defender.type === 'ghost') {
+                attackerRemoved = true;
+                this.logEvent(`Ghost (Defender) defeats Vampire (Attacker). Attacker Vampire removed.`);
+            } else {
+                this.logEvent(`No specific combat rule for ${attacker.type} vs ${defender.type}. No effect from this combat interaction.`);
+            }
+        }
+
+        if (defenderRemoved) {
+            const defenderPosition = { x: defender.x, y: defender.y };
+            this.board.removeMonsterAt(defenderPosition.x, defenderPosition.y);
+            defenderOwner.removeMonster(defender.id);
+            defenderOwner.incrementRemovedCount();
+            this.logEvent(`${defender.type} (ID: ${defender.id}, Owner: ${defenderOwner.id}) removed from board at (${defenderPosition.x},${defenderPosition.y}). ${defenderOwner.id} removed count: ${defenderOwner.removedCount}`);
+        }
+
+        if (attackerRemoved) {
+            this.board.removeMonsterAt(attacker.x, attacker.y);
+            attackerOwner.removeMonster(attacker.id);
+            attackerOwner.incrementRemovedCount();
+            this.logEvent(`${attacker.type} (ID: ${attacker.id}, Owner: ${attackerOwner.id}) removed from board at (${attacker.x},${attacker.y}). ${attackerOwner.id} removed count: ${attackerOwner.removedCount}`);
+        }
+
+        const attackerSurvived = !attackerRemoved;
+
+        this.checkGameEndConditions();
+
+        return {
+            combatOccurred: true,
+            attackerSurvived: attackerSurvived,
+            defenderRemoved: defenderRemoved,
+            attackerWasRemoved: attackerRemoved
+        };
+    }
+
     moveMonster(playerId, monsterId, newX, newY) {
         const player = this.getPlayerById(playerId);
         let message = "";
@@ -145,7 +214,7 @@ class Game {
 
         if (message) {
             this.logEvent(`Move attempt failed for ${playerId} (monster ${monsterId}): ${message}`);
-            return { success: false, message: message };
+            return { success: false, message: message, combatResult: null };
         }
 
         const monsterToMove = player.getMonsterById(monsterId);
@@ -157,7 +226,7 @@ class Game {
 
         if (message) {
             this.logEvent(`Move attempt failed for ${playerId} (monster ${monsterToMove ? monsterToMove.type : monsterId}): ${message}`);
-            return { success: false, message: message };
+            return { success: false, message: message, combatResult: null };
         }
 
         const oldX = monsterToMove.x;
@@ -178,55 +247,100 @@ class Game {
         if (!validMovePath) {
             message = `Move to (${newX},${newY}) exceeds ${monsterToMove.type}'s movement range.`;
             this.logEvent(message);
-            return { success: false, message: message };
+            return { success: false, message: message, combatResult: null };
         }
 
-        const targetCellContent = this.board.getMonsterAt(newX, newY);
+        const defenderInstance = this.board.getMonsterAt(newX, newY);
 
-        if (targetCellContent && targetCellContent.ownerId !== playerId) {
-            this.logEvent(`${playerId} moves ${monsterToMove.type} (ID: ${monsterId}) from (${oldX},${oldY}) to attack at (${newX},${newY}).`);
-            this.logEvent(`COMBAT! ${monsterToMove.type} vs ${targetCellContent.type}. Combat logic to be implemented.`);
-            if (this.board.moveMonster(oldX, oldY, newX, newY)) {
+        if (defenderInstance && defenderInstance.ownerId !== playerId) {
+            this.logEvent(`${playerId} moves ${monsterToMove.type} (ID: ${monsterId}) from (${oldX},${oldY}) to engage ${defenderInstance.type} (ID: ${defenderInstance.id}) at (${newX},${newY}).`);
+
+            const combatResult = this.resolveCombat(monsterToMove, defenderInstance);
+
+            if (combatResult.attackerSurvived && combatResult.defenderRemoved) {
+                this.board.removeMonsterAt(oldX, oldY);
+                this.board.setMonsterAt(newX, newY, monsterToMove);
                 monsterToMove.setMovedThisTurn(true);
                 player.incrementMonstersMovedThisTurn();
-                this.logEvent(`Monster ${monsterId} moved for combat. Occupying cell (${newX},${newY}).`);
-                return { success: true, message: "Monster moved for combat!", combat: true, attacker: monsterToMove.getPublicData(), defender: targetCellContent.getPublicData() };
-            } else {
-                message = "Error moving monster on board for combat.";
+                message = `${monsterToMove.type} moved to (${newX},${newY}) and defeated ${defenderInstance.type}.`;
                 this.logEvent(message);
-                return { success: false, message: message };
+                return { success: true, message: message, combatResult: combatResult };
+            } else if (combatResult.attackerSurvived && !combatResult.defenderRemoved) {
+                monsterToMove.setMovedThisTurn(true);
+                player.incrementMonstersMovedThisTurn();
+                message = `${monsterToMove.type} engaged ${defenderInstance.type} at (${newX},${newY}) but did not defeat it. Attacker remains at (${oldX},${oldY}).`;
+                this.logEvent(message);
+                return { success: true, message: message, combatResult: combatResult };
+            } else {
+                player.incrementMonstersMovedThisTurn();
+                message = `${monsterToMove.type} was defeated and removed while attempting to move/attack.`;
+                this.logEvent(message);
+                return { success: true, message: message, combatResult: combatResult };
             }
-        } else if (targetCellContent && targetCellContent.ownerId === playerId) {
+
+        } else if (defenderInstance && defenderInstance.ownerId === playerId) {
             message = `Cannot move to a cell already occupied by another of your monsters (${newX},${newY}).`;
             this.logEvent(message);
-            return { success: false, message: message };
+            return { success: false, message: message, combatResult: null };
         }
 
         if (this.board.moveMonster(oldX, oldY, newX, newY)) {
             monsterToMove.setMovedThisTurn(true);
             player.incrementMonstersMovedThisTurn();
             this.logEvent(`${playerId} moved ${monsterToMove.type} (ID: ${monsterId}) from (${oldX},${oldY}) to (${newX},${newY}). Moves this turn: ${player.monstersMovedThisTurnCount}.`);
-            return { success: true, message: `${monsterToMove.type} moved!` };
+            return { success: true, message: `${monsterToMove.type} moved!`, combatResult: null};
         } else {
-            message = "Unknown error attempting to move monster on board.";
+            message = "Error moving monster on board to an empty cell.";
             this.logEvent(message);
-            return { success: false, message: message };
+            return { success: false, message: message, combatResult: null };
+        }
+    }
+
+    checkGameEndConditions() {
+        this.logEvent("Checking game end conditions...");
+        this.players.forEach(player => {
+            if (player.removedCount >= this.maxRemovedMonsters && !player.isEliminated) {
+                player.isEliminated = true;
+                this.logEvent(`Player ${player.id} has been eliminated! (${player.removedCount} monsters removed).`);
+            }
+        });
+
+        const activePlayers = this.players.filter(p => !p.isEliminated);
+
+        if (this.players.length >= 2 && activePlayers.length === 1) {
+            this.isOver = true;
+            this.winner = activePlayers[0].id;
+            this.logEvent(`Game Over! Winner is ${this.winner}.`);
+        } else if (this.players.length >= 2 && activePlayers.length === 0) {
+            this.isOver = true;
+            this.winner = null;
+            this.logEvent(`Game Over! All players eliminated or it's a draw.`);
         }
     }
 
     determineNextPlayer() {
-        if (this.players.length < 2 || this.isOver) return;
+        if (this.isOver) { 
+             this.logEvent("DetermineNextPlayer: Game is over, no next player.");
+             return;
+        }
+        if (this.players.length < 2) { 
+            this.logEvent("DetermineNextPlayer: Not enough players to determine next.");
+            return;
+        }
+
 
         const eligiblePlayers = this.players.filter(p => !p.isEliminated);
         if (eligiblePlayers.length === 0) {
-            this.logEvent("No eligible players remaining.");
+            this.logEvent("No eligible players remaining. Game might be a draw or error.");
             this.isOver = true;
             return;
         }
         if (eligiblePlayers.length === 1) {
-            this.winner = eligiblePlayers[0].id;
-            this.isOver = true;
-            this.logEvent(`Game over! Winner: ${this.winner}`);
+            if (!this.isOver) { 
+                this.winner = eligiblePlayers[0].id;
+                this.isOver = true;
+                this.logEvent(`Game over! Winner determined: ${this.winner}`);
+            }
             return;
         }
 
@@ -241,15 +355,30 @@ class Game {
             });
             this.currentPlayerId = eligiblePlayers[0].id;
         } else {
-            const currentPlayerIndex = this.players.findIndex(p => p.id === this.currentPlayerId);
-            let nextPlayerIndex = (currentPlayerIndex + 1) % this.players.length;
-            while(this.players[nextPlayerIndex].isEliminated && nextPlayerIndex !== currentPlayerIndex) {
-                nextPlayerIndex = (nextPlayerIndex + 1) % this.players.length;
+            const currentPlayerObject = this.getPlayerById(this.currentPlayerId);
+            let currentPlayerIndex = -1;
+            if (currentPlayerObject) {
+                 currentPlayerIndex = this.players.findIndex(p => p.id === currentPlayerObject.id);
+            } else if (this.players.length > 0) { 
+                currentPlayerIndex = -1; 
             }
-            if(this.players[nextPlayerIndex].isEliminated && nextPlayerIndex === currentPlayerIndex && eligiblePlayers.length ===1) {
+
+
+            let nextPlayerIndex = (currentPlayerIndex + 1) % this.players.length;
+            let safetyBreak = 0; 
+            while(this.players[nextPlayerIndex].isEliminated && safetyBreak < this.players.length) {
+                nextPlayerIndex = (nextPlayerIndex + 1) % this.players.length;
+                safetyBreak++;
+            }
+
+            if (this.players[nextPlayerIndex].isEliminated && eligiblePlayers.length === 1) {
                 this.currentPlayerId = eligiblePlayers[0].id;
-            } else {
+            } else if (!this.players[nextPlayerIndex].isEliminated) {
                 this.currentPlayerId = this.players[nextPlayerIndex].id;
+            } else {
+                this.logEvent("Error in turn determination: No valid next player found.");
+                this.isOver = true; 
+                return;
             }
         }
 
@@ -258,7 +387,8 @@ class Game {
             nextPlayerObject.resetTurnState();
             this.logEvent(`Next turn for: ${this.currentPlayerId}. Monsters reset for movement.`);
         } else {
-            this.logEvent(`Error: Next player ${this.currentPlayerId} not found.`);
+            this.logEvent(`Critical Error: Next player ID ${this.currentPlayerId} set, but player object not found.`);
+            this.isOver = true; 
         }
     }
 
@@ -284,14 +414,21 @@ class Game {
         }
 
         if (this.isOver) {
-            this.logEvent("The game ended after turn completion.");
+            this.logEvent("The game ended (detected before determining next player).");
             return { success: true, newCurrentPlayerId: this.winner, gameEnded: true };
         }
 
         const oldCurrentPlayerId = this.currentPlayerId;
         this.determineNextPlayer();
 
-        if (this.currentPlayerId !== oldCurrentPlayerId && this.players.findIndex(p => p.id === this.currentPlayerId) < this.players.findIndex(p => p.id === oldCurrentPlayerId) && this.allPlayersSetupComplete) {
+        if (this.isOver) {
+            this.logEvent("The game ended after determining the next player.");
+            return { success: true, newCurrentPlayerId: this.winner, gameEnded: true };
+        }
+
+        if (this.currentPlayerId !== oldCurrentPlayerId &&
+            this.allPlayersSetupComplete && 
+            this.players.findIndex(p => p.id === this.currentPlayerId) < this.players.findIndex(p => p.id === oldCurrentPlayerId)) {
             this.round++;
             this.logEvent(`Starting Round ${this.round}`);
         }
