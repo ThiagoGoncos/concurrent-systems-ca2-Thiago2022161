@@ -1,16 +1,16 @@
 class Player {
     constructor(socketId, playerId, edgeDefinition, playerOrder) {
         this.socketId = socketId;
-        this.id = playerId; // username is used as id
+        this.id = playerId; 
         this.username = playerId;
-        this.monsters = {}; // Store monster instances, keyed by monsterId
+        this.monsters = {}; 
         this.removedCount = 0;
         this.isEliminated = false;
-        this.edge = edgeDefinition; // Example: { type: 'row', index: 0 } or { type: 'column', index: 9 }
-        this.playerOrder = playerOrder; // 1 or 2, for UI consistency
+        this.edge = edgeDefinition; 
+        this.playerOrder = playerOrder; 
         this.monstersMovedThisTurnCount = 0;
         this.maxMonstersToMovePerTurn = 5;
-        this.setupComplete = false; // True when initial monsters are placed and confirmed
+        this.setupComplete = false; 
         this.nextMonsterIdSuffix = 0;
     }
 
@@ -31,7 +31,7 @@ class Player {
         if (this.monsters[monsterId]) {
             const removed = this.monsters[monsterId];
             delete this.monsters[monsterId];
-            return removed; // Return the removed monster instance if needed
+            return removed; 
         }
         return null;
     }
@@ -46,8 +46,7 @@ class Player {
 
     incrementRemovedCount() {
         this.removedCount++;
-        // Elimination condition is checked in Game.js, but good to have self-awareness
-        if (this.removedCount >= 10) { // Assuming 10 is maxRemovedMonsters from Game
+        if (this.removedCount >= 10) { 
             this.isEliminated = true;
         }
     }
@@ -69,7 +68,7 @@ class Player {
         this.monstersMovedThisTurnCount = 0;
         Object.values(this.monsters).forEach(monster => {
             if (monster && typeof monster.resetMoveState === 'function') {
-                monster.resetMoveState(); // Resets hasMovedThisTurn for each monster
+                monster.resetMoveState(); 
             }
         });
     }
@@ -86,10 +85,8 @@ class Player {
             setupComplete: this.setupComplete,
             edge: this.edge,
             playerOrder: this.playerOrder
-            // Does not include socketId or full monster objects for security/brevity
         };
 
-        // If server.js provides updated global stats for this player (e.g., for gameOver event)
         if (serverGlobalStatsForThisPlayer) {
             publicData.wins = serverGlobalStatsForThisPlayer.wins;
             publicData.losses = serverGlobalStatsForThisPlayer.losses;
