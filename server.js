@@ -42,6 +42,77 @@ app.get('/', (req, res) => {
     });
 });
 
+function broadcastGlobalStatsUpdate() {
+    Object.values(io.sockets.sockets).forEach(clientSocket => {
+        if (clientSocket.username && playerStats[clientSocket.username]) {
+            clientSocket.emit('globalStatsUpdate', {
+                totalGames: totalGamesPlayed,
+                userStats: playerStats[clientSocket.username],
+                username: clientSocket.username
+            });
+        } else if (clientSocket.username) {
+             clientSocket.emit('globalStatsUpdate', {
+                totalGames: totalGamesPlayed,
+                userStats: { wins: 0, losses: 0, gamesPlayed: 0 },
+                username: clientSocket.username
+            });
+        }
+    });
+}
+
+function handleGameOver(gameInstance) {
+    if (!gameInstance || !gameInstance.isOver) return;
+    if (activeGames[gameInstance.gameId] === undefined) {
+        console.log(`[Server] Game ${gameInstance.gameId} already cleaned up or processed for game over.`);
+        return;
+    }
+
+    console.log(`[Server] Processing Game Over for ${gameInstance.gameId}. Winner: ${gameInstance.winner}`);
+
+    const gamePlayers = gameInstance.players;
+    const playerIdsInGame = gamePlayers.map(p => p.id); 
+
+    if (gameInstance.winner) {
+        const winnerUsername = gameInstance.winner;
+        if (playerStats[winnerUsername]) {
+            playerStats[winnerUsername].wins++;
+            console.log(`[Server] Stats updated: ${winnerUsername} wins incremented.`);
+        }
+        playerIdsInGame.forEach(playerId => {
+            if (playerId !== winnerUsername && playerStats[playerId]) {
+                playerStats[playerId].losses++;
+                console.log(`[Server] Stats updated: ${playerId} losses incremented.`);
+            }
+        });
+    } else {
+        playerIdsInGame.forEach(playerId => {
+            if (playerStats[playerId]) {
+                console.log(`[Server] Game ${gameInstance.gameId} was a draw. No win/loss stats changed for ${playerId}.`);
+            }
+        });
+    }
+
+    io.to(gameInstance.gameId).emit('gameOver', {
+        winner: gameInstance.winner, 
+        playersInGame: playerIdsInGame, 
+        finalGameState: gameInstance.getGameState(),
+        reason: gameInstance.winner ? `${gameInstance.winner} won!` : "The game ended in a draw or by elimination."
+    });
+
+    broadcastGlobalStatsUpdate();
+
+    delete activeGames[gameInstance.gameId];
+    console.log(`[Server] Game ${gameInstance.gameId} removed from active games.`);
+
+    gamePlayers.forEach(p => {
+        const playerSocket = p.socketId ? io.sockets.sockets.get(p.socketId) : null;
+        if (playerSocket) {
+            playerSocket.leave(gameInstance.gameId);
+        }
+    });
+}
+
+
 io.on('connection', (socket) => {
     console.log(`[Server] New client connected: ${socket.id}`);
 
@@ -53,15 +124,13 @@ io.on('connection', (socket) => {
         if (socket.username) {
             socket.emit('registrationError', { message: "You are already registered with this connection." }); return;
         }
-
         const existingPlayerDetails = playerStats[username];
         if (existingPlayerDetails && existingPlayerDetails.socketId && existingPlayerDetails.socketId !== socket.id) {
             const gameInstancePlayerIsIn = Object.values(activeGames).find(game => game.players.some(p => p.id === username && game.getPlayerById(p.id)?.socketId === existingPlayerDetails.socketId));
-            if (gameInstancePlayerIsIn && !gameInstancePlayerIsIn.isOver) { 
+            if (gameInstancePlayerIsIn && !gameInstancePlayerIsIn.isOver) {
                 socket.emit('registrationError', { message: `User '${username}' is already in an active game.` }); return;
             }
         }
-
         socket.username = username;
         connectedUsers[socket.id] = username;
         if (!playerStats[username]) {
@@ -85,34 +154,20 @@ io.on('connection', (socket) => {
             gameIdCounter++;
             const gameId = 'game_' + gameIdCounter;
             console.log(`[Server] Pairing ${player1Socket.username} (P1) with ${player2Socket.username} (P2) for game ${gameId}`);
-
             const p1 = new Player(player1Socket.id, player1Socket.username, PLAYER_EDGE_DEFINITIONS[0], 1);
             const p2 = new Player(player2Socket.id, player2Socket.username, PLAYER_EDGE_DEFINITIONS[1], 2);
-
             const newGame = new Game([p1, p2], gameId);
             activeGames[gameId] = newGame;
             player1Socket.gameId = gameId; player2Socket.gameId = gameId;
             player1Socket.join(gameId); player2Socket.join(gameId);
             console.log(`[Server] Game ${gameId} created. Players ${p1.username} & ${p2.username} joined room.`);
-
             totalGamesPlayed++;
             if(playerStats[p1.username]) playerStats[p1.username].gamesPlayed++;
             if(playerStats[p2.username]) playerStats[p2.username].gamesPlayed++;
-
             const initialGameState = newGame.getGameState();
             io.to(gameId).emit('gameStarted', initialGameState);
             console.log(`[Server] Emitted 'gameStarted' for ${gameId}. Current player: ${initialGameState.currentPlayerId}`);
-
-            Object.values(io.sockets.sockets).forEach(clientSocket => {
-                if (clientSocket.username && playerStats[clientSocket.username]) {
-                    clientSocket.emit('globalStatsUpdate', {
-                        totalGames: totalGamesPlayed,
-                        userStats: playerStats[clientSocket.username],
-                        username: clientSocket.username
-                    });
-                }
-            });
-
+            broadcastGlobalStatsUpdate();
         } else {
             waitingPlayer = socket;
             socket.emit('waitingForOpponent', { message: `Hi ${username}, waiting for another player...` });
@@ -123,65 +178,32 @@ io.on('connection', (socket) => {
     socket.on('disconnect', (reason) => {
         const username = socket.username;
         const gameIdPlayerWasIn = socket.gameId;
-
         if (username) {
             console.log(`[Server] Player '${username}' (ID: ${socket.id}) disconnected. Reason: ${reason}`);
             if (playerStats[username] && playerStats[username].socketId === socket.id) {
                 playerStats[username].socketId = null;
             }
             delete connectedUsers[socket.id];
-
             if (waitingPlayer && waitingPlayer.id === socket.id) {
                 waitingPlayer = null;
                 console.log(`[Server] Player ${username} removed from waiting queue.`);
             } else if (gameIdPlayerWasIn && activeGames[gameIdPlayerWasIn]) {
                 const game = activeGames[gameIdPlayerWasIn];
                 console.log(`[Server] Player ${username} disconnected from active game ${gameIdPlayerWasIn}.`);
-
                 if (game && !game.isOver) {
-                    const disconnectedPlayerObject = game.players.find(p => p.id === username);
+                    game.isOver = true;
                     const remainingPlayerObject = game.players.find(p => p.id !== username);
-
-                    if (remainingPlayerObject && playerStats[remainingPlayerObject.id]) {
-                        console.log(`[Server] ${remainingPlayerObject.id} wins game ${gameIdPlayerWasIn} by default due to ${username}'s disconnection.`);
-                        playerStats[remainingPlayerObject.id].wins++;
-                        if (disconnectedPlayerObject && playerStats[disconnectedPlayerObject.id]) {
-                            playerStats[disconnectedPlayerObject.id].losses++;
-                        }
-                        game.isOver = true;
+                    if (remainingPlayerObject) {
                         game.winner = remainingPlayerObject.id;
-
-                        const opponentSocketId = playerStats[remainingPlayerObject.id].socketId;
-                        if (opponentSocketId) {
-                            const opponentSocket = io.sockets.sockets.get(opponentSocketId);
-                            if (opponentSocket) {
-                                opponentSocket.emit('gameOver', {
-                                    winner: remainingPlayerObject.id,
-                                    reason: `${username} disconnected.`,
-                                    finalGameState: game.getGameState()
-                                });
-                            }
-                        }
-                        Object.values(io.sockets.sockets).forEach(clientSocket => {
-                             if (clientSocket.username && playerStats[clientSocket.username]) {
-                                clientSocket.emit('globalStatsUpdate', { totalGames: totalGamesPlayed, userStats: playerStats[clientSocket.username], username: clientSocket.username });
-                            }
-                        });
-                        delete activeGames[gameIdPlayerWasIn];
-                        console.log(`[Server] Game ${gameIdPlayerWasIn} removed after disconnection resolution.`);
-                    } else if (remainingPlayerObject) {
-                        game.isOver = true;
-                        console.log(`[Server] Game ${gameIdPlayerWasIn} marked as over due to disconnection, but opponent details unclear for win assignment.`);
-                        delete activeGames[gameIdPlayerWasIn];
-                        console.log(`[Server] Game ${gameIdPlayerWasIn} removed.`);
                     } else {
-                        console.log(`[Server] Game ${gameIdPlayerWasIn} ending due to disconnection, no clear remaining player.`);
-                        delete activeGames[gameIdPlayerWasIn];
-                        console.log(`[Server] Game ${gameIdPlayerWasIn} removed.`);
+                        game.winner = null;
                     }
+                    handleGameOver(game);
                 } else if (game && game.isOver) {
                     console.log(`[Server] Player ${username} disconnected from already concluded game ${gameIdPlayerWasIn}.`);
                     if(activeGames[gameIdPlayerWasIn]) delete activeGames[gameIdPlayerWasIn];
+                } else if (!game) {
+                    console.log(`[Server] Player ${username} disconnected, but game ${gameIdPlayerWasIn} not found in activeGames.`);
                 }
             }
         } else {
@@ -194,13 +216,17 @@ io.on('connection', (socket) => {
     socket.on('actionPlaceMonster', (data) => {
         const game = activeGames[data.gameId];
         const playerId = socket.username;
-        if (game && playerId === game.currentPlayerId) {
+        if (game && !game.isOver && playerId === game.currentPlayerId) {
             const result = game.placeMonster(playerId, data.type, data.x, data.y);
-            if (result.success) {
-                io.to(data.gameId).emit('gameStateUpdate', game.getGameState());
-            } else {
-                socket.emit('actionError', { message: result.message || "Invalid placement." });
+            io.to(data.gameId).emit('gameStateUpdate', game.getGameState());
+            if (!result.success && result.message) {
+                socket.emit('actionError', { message: result.message });
             }
+            if (game.isOver) { 
+                handleGameOver(game);
+            }
+        } else if (game && game.isOver) {
+             socket.emit('actionError', { message: "The game is over." });
         } else {
             socket.emit('actionError', { message: "Cannot place monster: Not your turn, game not found, or action not allowed." });
         }
@@ -209,12 +235,16 @@ io.on('connection', (socket) => {
     socket.on('actionMoveMonster', (data) => {
         const game = activeGames[data.gameId];
         const playerId = socket.username;
-         if (game && playerId === game.currentPlayerId && game.allPlayersSetupComplete) {
+         if (game && !game.isOver && playerId === game.currentPlayerId && game.allPlayersSetupComplete) {
             const result = game.moveMonster(playerId, data.monsterId, data.newX, data.newY);
-            io.to(data.gameId).emit('gameStateUpdate', game.getGameState()); 
-            if (result && result.message && !result.success) {
+            io.to(data.gameId).emit('gameStateUpdate', game.getGameState());
+            if (game.isOver) {
+                handleGameOver(game);
+            } else if (result && result.message && !result.success) {
                 socket.emit('actionError', { message: result.message });
             }
+        } else if (game && game.isOver) {
+            socket.emit('actionError', { message: "The game is over." });
         } else {
             let errorMsg = "Cannot move monster.";
             if (!game) errorMsg = "Game not found.";
@@ -227,16 +257,18 @@ io.on('connection', (socket) => {
     socket.on('actionEndTurn', (data) => {
         const game = activeGames[data.gameId];
         const playerId = socket.username;
-        if (game && playerId === game.currentPlayerId) {
+        if (game && !game.isOver && playerId === game.currentPlayerId) {
             const result = game.endTurn(playerId);
             io.to(data.gameId).emit('gameStateUpdate', game.getGameState());
-            if (result.gameEnded) {
-                console.log(`[Server] Turn ended for ${playerId}. Game Over. Winner: ${game.winner}`);
+            if (game.isOver) {
+                handleGameOver(game);
+            } else if (!result.success && result.message) {
+                 socket.emit('actionError', { message: result.message });
             } else if (result.success) {
-                console.log(`[Server] Turn ended for ${playerId}. New turn for ${game.currentPlayerId} in game ${data.gameId}`);
-            } else {
-                 socket.emit('actionError', { message: result.message || "Could not end turn." });
+                 console.log(`[Server] Turn ended for ${playerId}. New turn for ${game.currentPlayerId} in game ${data.gameId}`);
             }
+        } else if (game && game.isOver) {
+            socket.emit('actionError', { message: "The game is over." });
         } else {
             socket.emit('actionError', { message: "Not your turn or game not found." });
         }
