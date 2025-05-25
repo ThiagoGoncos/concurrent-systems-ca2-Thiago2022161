@@ -1,28 +1,70 @@
-# Monster Mayhem
+# 🎮 Monster Mayhem
 
-🎮 A web-based multiplayer board game developed for the Concurrent Systems module (CA2).
+A web-based multiplayer board game developed for the **Concurrent Systems (CA2)** module at **CCT College Dublin**.
 
-## Overview
+## 📌 Overview
 
-Monster Mayhem is a 10x10 grid game where each player places and moves monsters to eliminate others. Players use vampires, werewolves, and ghosts, each with unique combat rules.
+**Monster Mayhem** is a real-time, turn-based strategy game for two players. Each player controls 10 monsters—vampires 🧛, werewolves 🐺, and ghosts 👻—and competes on a 10x10 grid to eliminate the opponent's monsters. The game is inspired by classic arcade visuals and uses WebSockets for real-time communication.
 
-## Features
+## 🧩 Features
 
-- Real-time multiplayer gameplay
-- Turn-based logic with movement rules
-- Monster combat resolution
-- Multiple matches running simultaneously
-- Player statistics (wins/losses/game count)
-- WebSocket communication (Node.js server and JS client)
+- 👾 **Multiplayer gameplay** using WebSocket (via `ws` and `Node.js`)
+- ⏱️ **Turn-based monster movement** with specific rules for diagonal and straight-line paths
+- 💥 **Combat resolution system** based on monster types
+- ♻️ **Multiple games running concurrently** using unique game IDs
+- 📊 **Real-time player stats** (wins, losses, games played)
+- 🎨 **Arcade-style UI** using HTML/CSS with a retro-gamer theme
+- 🧠 **Client-side validations** for movement, placement, and turn restrictions
+- 📜 **Game log & feedback system** during the match
 
-## Technologies
+## ⚙️ Technologies Used
 
-- Node.js
-- WebSocket (`ws`)
-- HTML, CSS, JavaScript
+| Layer         | Technologies                                   |
+|---------------|------------------------------------------------|
+| Frontend      | HTML, CSS (custom styling), JavaScript (ES6)   |
+| Backend       | Node.js, `ws` (WebSocket server), custom game logic |
+| Concurrency   | Each game handled as an isolated instance via ID |
+| Tools         | Visual Studio Code, GitHub Classroom, npm      |
 
-## Author
+## 🧠 Game Mechanics
 
-Thiago Gonçalves da Costa  
-2022161
-CCT College Dublin
+- Each player starts with **10 monsters**.
+- Monsters are placed only on their starting edge at the beginning.
+- Players **take turns** to move up to 5 monsters per round.
+- Moves can be vertical, horizontal (max 3 steps), or diagonal (max 2 steps).
+- Monsters **fight** when landing on a cell occupied by the opponent:
+  - Vampire 🧛 beats Ghost 👻
+  - Ghost 👻 beats Werewolf 🐺
+  - Werewolf 🐺 beats Vampire 🧛
+  - Same types eliminate each other
+
+## 📁 Project Structure
+
+├── server.js # WebSocket game server
+├── client.js # Game client logic and UI handling
+├── board.js # Grid and position logic
+├── game.js # Core game management and combat rules
+├── player.js # Player model and turn tracking
+├── monster.js # Monster class and type-specific properties
+├── index.html # Main UI layout
+├── style.css # Retro-style design (neon/arcade)
+└── README.md # Project documentation
+
+## ⚠️ AI Usage Disclosure
+
+Some parts of the codebase were assisted using **ChatGPT** for game logic scaffolding. However:
+
+- ❌ **No AI was used to write server or concurrency logic**
+- ✅ All server-side WebSocket code and concurrency structures were implemented manually
+
+See comments in each file for clear AI usage labels.
+
+## 👤 Author
+
+**Thiago Gonçalves da Costa**  
+Student Number: 2022161  
+[CCT College Dublin](https://www.cct.ie)
+
+---s
+
+> Created as part of the **Concurrent Systems** module (CA2 Assignment). All AI-assisted parts are clearly labeled and follow academic guidelines.

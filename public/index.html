@@ -1,32 +1,46 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Monster Mayhem</title>
+    <meta charset="UTF-8"> <!-- Sets character encoding -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"> <!-- Makes site responsive -->
+    <title>Monster Mayhem</title> <!-- Page title shown in browser tab -->
+
+    <!-- Loads TailwindCSS for styling -->
     <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Loads a retro game-like font -->
     <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+
+    <!-- Link to custom styles -->
     <link rel="stylesheet" href="style.css">
 </head>
 <body class="flex flex-col items-center justify-center min-h-screen p-4">
 
-    <div id="app-container" class="w-full max-w-4xl">
+    <div id="app-container" class="w-full max-w-4xl"> <!-- Main container -->
 
+        <!-- === MENU VIEW === -->
         <div id="menu-view" class="w-full">
-            <h1 class="text-4xl mb-10 text-center page-title">Monster Mayhem</h1>
+            <h1 class="text-4xl mb-10 text-center page-title">Monster Mayhem</h1> <!-- Game title -->
 
-            <div class="bg-slate-700 p-6 md:p-8 rounded-lg shadow-xl max-w-md mx-auto">
+            <div class="bg-slate-700 p-6 md:p-8 rounded-lg shadow-xl max-w-md mx-auto"> <!-- Menu card -->
                 <h2 class="text-2xl mb-6 text-center text-slate-200">Join Game</h2>
+
+                <!-- Username input -->
                 <div class="mb-4">
                     <label for="username-input" class="block text-sm font-medium text-slate-300 mb-1">Your Username:</label>
-                    <input type="text" id="username-input" name="username" class="mt-1 block w-full px-3 py-2 bg-slate-600 border border-slate-500 rounded-md text-white placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500" placeholder="Ex: PlayerOne">
+                    <input type="text" id="username-input" name="username" class="...">
                 </div>
-                <button id="connect-btn" class="w-full monster-btn bg-green-500 hover:bg-green-600 text-white py-2.5 px-4 rounded-md">Join / Start Game</button>
 
+                <!-- Button to connect or start -->
+                <button id="connect-btn" class="...">Join / Start Game</button>
+
+                <!-- Server stats display -->
                 <div class="mt-8 text-center text-slate-300">
                     <h3 class="text-lg mb-2 section-title">Server Statistics</h3>
                     <p>Total Games Played: <span id="total-games-display" class="font-bold text-orange-400">0</span></p>
                 </div>
+
+                <!-- Player stats display -->
                 <div class="mt-4 text-center text-slate-300">
                     <h3 class="text-lg mb-2 section-title">Your Statistics</h3>
                     <p id="player-stats-display"><span class="font-bold text-teal-400">N/A</span> (Wins: 0 / Losses: 0 / Played: 0)</p>
@@ -34,18 +48,22 @@
             </div>
         </div>
 
-        <div id="lobby-view" class="w-full hidden">
+        <!-- === LOBBY VIEW === -->
+        <div id="lobby-view" class="w-full hidden"> <!-- Hidden until player joins -->
             <h1 class="text-3xl mb-6 text-center page-title">Waiting...</h1>
-            <div class="bg-slate-700 p-8 rounded-lg shadow-xl max-w-md mx-auto text-center">
-                <p id="lobby-message" class="text-xl text-slate-200">Looking for an opponent...</p>
+            <div class="..."> <!-- Shows loading while waiting for second player -->
+                <p id="lobby-message" class="...">Looking for an opponent...</p>
                 <div class="mt-6">
-                    <div class="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-orange-400 mx-auto"></div>
+                    <div class="animate-spin ..."></div> <!-- Spinner animation -->
                 </div>
             </div>
         </div>
 
-        <div id="game-view" class="w-full hidden">
+        <!-- === GAME VIEW === -->
+        <div id="game-view" class="w-full hidden"> <!-- Hidden until game starts -->
             <h1 class="text-4xl mb-6 text-center page-title">Monster Mayhem - In Game</h1>
+
+            <!-- Player stats at the top -->
             <div class="player-info-container flex flex-col md:flex-row justify-between mb-4 gap-4">
                 <div id="player1-info" class="player-info flex-1">
                     <h2 class="text-xl player1-text-style">Player 1 (<span id="p1-username-display">Name</span>)</h2>
@@ -61,13 +79,16 @@
                 </div>
             </div>
 
+            <!-- Shows whose turn it is -->
             <div id="turn-info" class="text-center mb-4 text-xl">
                 Player 1's Turn
             </div>
 
+            <!-- Where the board will be rendered -->
             <div id="game-board" class="game-board mx-auto mb-6">
             </div>
 
+            <!-- Controls for placing monsters and ending turn -->
             <div class="controls-container flex flex-col md:flex-row justify-center items-center gap-4 mb-4">
                 <div class="flex gap-2">
                     <button id="vampire-btn" class="monster-btn" data-type="vampire">🧛 Vampire</button>
@@ -77,6 +98,7 @@
                 <button id="end-turn-btn" class="monster-btn end-turn-button">End Turn</button>
             </div>
 
+            <!-- Game log to show last events -->
             <div class="w-full max-w-2xl mx-auto">
                 <h3 class="text-lg mb-2 text-center section-title">Game Log</h3>
                 <div id="game-log" class="game-log">
@@ -86,12 +108,17 @@
         </div>
 
     </div>
+
+    <!-- Message box for alerts -->
     <div id="message-box" class="message-box hidden">
         <p id="message-text"></p>
         <button id="message-ok-btn">OK</button>
     </div>
 
+    <!-- Import socket.io library -->
     <script src="/socket.io/socket.io.js"></script>
+
+    <!-- Main game logic script -->
     <script src="client.js" defer></script>
 </body>
 </html>

@@ -1,6 +1,11 @@
+/*
+ * Modernized, gamer-style CSS for Monster Mayhem
+ * Neon style, clean, vibrant, and legible
+*/
+
 body {
     font-family: 'Press Start 2P', cursive;
-    background-color: #2c3e50;
+    background: linear-gradient(135deg, #1f1c2c, #928dab);
     color: #ecf0f1;
     overscroll-behavior: none;
     display: flex;
@@ -26,19 +31,26 @@ body {
     align-items: center;
     justify-content: center;
     width: 100%;
-    padding-top: 2rem;
-    padding-bottom: 2rem;
+    padding: 2rem;
+    background-color: rgba(0, 0, 0, 0.4);
+    border-radius: 16px;
+    box-shadow: 0 0 20px rgba(255, 255, 255, 0.1);
 }
 
 .page-title {
-    color: #e0e0e0;
-    text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+    color: #00fff7;
+    text-shadow: 0 0 8px #00fff7;
+    font-size: 2.8rem;
+    margin-bottom: 1rem;
 }
 
 .section-title {
-    color: #bdc3c7;
+    color: #b2bec3;
+    font-size: 1.2rem;
+    margin-bottom: 0.5rem;
 }
 
+/* === Board and Cell Styling === */
 .game-board {
     display: grid;
     grid-template-columns: repeat(10, minmax(0, 1fr));
@@ -47,10 +59,10 @@ body {
     height: 90vmin;
     max-width: 500px;
     max-height: 500px;
-    border: 4px solid #7f8c8d;
-    border-radius: 8px;
-    box-shadow: 0 0 25px rgba(0,0,0,0.4);
-    background-color: rgba(0,0,0,0.1);
+    border: 5px solid #00fff7;
+    border-radius: 12px;
+    box-shadow: 0 0 35px rgba(0, 255, 255, 0.4);
+    background-color: rgba(0,0,0,0.25);
 }
 
 .cell {
@@ -62,140 +74,160 @@ body {
     cursor: pointer;
     transition: background-color 0.2s, outline 0.2s;
     position: relative;
+    color: white;
 }
 
-.player1-edge-zone { background-color: rgba(243, 156, 18, 0.07); }
-.player2-edge-zone { background-color: rgba(26, 188, 156, 0.07); }
+/* Player starting zones */
+.player1-edge-zone { background-color: rgba(255, 195, 0, 0.15); }
+.player2-edge-zone { background-color: rgba(0, 255, 255, 0.15); }
 
-.cell:hover { background-color: rgba(127, 140, 141, 0.3); }
+.cell:hover { background-color: rgba(255, 255, 255, 0.1); }
 .cell.selected {
-    outline: 3px solid #f1c40f;
-    box-shadow: 0 0 12px #f1c40f;
+    outline: 3px solid #00ffcc;
+    box-shadow: 0 0 12px #00ffcc;
     z-index:10;
 }
-.cell.valid-move { background-color: rgba(46, 204, 113, 0.25); }
-.cell.valid-move:hover { background-color: rgba(46, 204, 113, 0.4); }
+.cell.valid-move { background-color: rgba(0, 255, 0, 0.2); }
+.cell.valid-move:hover { background-color: rgba(0, 255, 0, 0.35); }
 
-.cell.occupied-by-player1 { background-color: rgba(243, 156, 18, 0.35); }
-.cell.occupied-by-player2 { background-color: rgba(26, 188, 156, 0.35); }
+.cell.occupied-by-player1 { background-color: rgba(255, 195, 0, 0.4); }
+.cell.occupied-by-player2 { background-color: rgba(0, 255, 255, 0.4); }
 
-
-.monster-btn {
-    background-color: #7f8c8d;
-    border: none;
-    color: #ecf0f1;
-    padding: 10px 15px;
-    border-radius: 6px;
+/* === Monster and End Turn Buttons (solid color style) === */
+.monster-btn, .end-turn-button {
+    background-color: #00ffc3; /* Neon aqua */
+    color: #000; /* High contrast text */
+    font-family: 'Press Start 2P', cursive;
+    font-size: 0.75rem;
+    padding: 12px 20px;
+    border: 2px solid #00ffc3;
+    border-radius: 10px;
     cursor: pointer;
-    transition: background-color 0.2s, transform 0.1s, box-shadow 0.2s;
-    font-size: 0.8rem;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
     text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 1px;
+    box-shadow: 0 0 10px rgba(0,255,200,0.6);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    margin: 0.3rem;
 }
 
-.monster-btn:hover {
-    background-color: #95a5a6;
-    box-shadow: 0 4px 8px rgba(0,0,0,0.25);
+.monster-btn:hover, .end-turn-button:hover {
+    transform: scale(1.05);
+    box-shadow: 0 0 15px rgba(0,255,200,0.9);
+    background-color: #00e6b0;
 }
+
+/* Selected monster type */
 .monster-btn.selected-type {
-    background-color: #e67e22;
+    background-color: #ff4d6d; /* Solid pink/red */
     color: white;
-    box-shadow: 0 2px 5px rgba(230, 126, 34, 0.4);
+    border-color: #ff4d6d;
+    box-shadow: 0 0 12px #ff4d6d;
 }
-.monster-btn:active {
-    transform: translateY(1px);
-    box-shadow: 0 1px 2px rgba(0,0,0,0.2);
-}
-.monster-btn:disabled {
-    background-color: #566573;
-    color: #909090;
+
+/* Disabled buttons */
+.monster-btn:disabled, .end-turn-button:disabled {
+    background-color: #555;
+    color: #aaa;
+    border-color: #555;
     cursor: not-allowed;
     box-shadow: none;
 }
+
+/* End Turn distinct look */
 .end-turn-button {
-    background-color: #27ae60;
-    color: white;
+    background-color: #f9f047; /* Bright yellow */
+    color: #000;
+    border-color: #f9f047;
+    font-weight: bold;
 }
 .end-turn-button:hover {
-    background-color: #2ecc71;
+    background-color: #e1db40;
+    box-shadow: 0 0 12px #f9f047;
 }
 
-
+/* === Player Info === */
 .player-info {
-    background-color: #34495e;
-    padding: 15px;
-    border-radius: 8px;
-    border: 1px solid #4a6075;
-    box-shadow: 0 2px 5px rgba(0,0,0,0.15);
+    background-color: #1e272e;
+    padding: 20px;
+    border-radius: 12px;
+    border: 1px solid #485460;
+    box-shadow: 0 0 10px rgba(0,0,0,0.5);
+    color: #dcdde1;
 }
+.player1-text-style { color: #ffc312; }
+.player2-text-style { color: #12cbc4; }
 
-.player1-text-style { color: #f39c12;}
-.player2-text-style { color: #1abc9c;}
-
+/* === Game Log === */
 .game-log {
-    background-color: #34495e;
-    padding: 10px;
-    border-radius: 8px;
-    height: 120px;
+    background-color: #1e272e;
+    padding: 15px;
+    border-radius: 12px;
+    height: 140px;
     overflow-y: auto;
-    border: 1px solid #4a6075;
+    border: 1px solid #485460;
     font-size: 0.75rem;
-    line-height: 1.5;
-    color: #bdc3c7;
+    color: #d2dae2;
 }
 .game-log p {
     padding-bottom: 4px;
-    border-bottom: 1px dashed #4a6075;
+    border-bottom: 1px dashed #485460;
     margin-bottom: 2px;
     word-wrap: break-word;
 }
-.game-log p:last-child {
-    border-bottom: none;
-}
 
+/* === Popup Message Box === */
 .message-box {
     position: fixed;
-    top: 50%;
-    left: 50%;
+    top: 50%; left: 50%;
     transform: translate(-50%, -50%);
-    background-color: #3b5166;
-    color: #ecf0f1;
-    padding: 25px;
-    border-radius: 10px;
-    box-shadow: 0 5px 25px rgba(0,0,0,0.5);
+    background-color: #2f3640;
+    padding: 30px;
+    border-radius: 12px;
+    box-shadow: 0 0 20px rgba(0,0,0,0.7);
     z-index: 1000;
-    text-align: center;
-    border: 1px solid #7f8c8d;
-    min-width: 280px;
+    border: 2px solid #00fff7;
 }
 
 .message-box button {
-    background-color: #e74c3c;
+    background-color: #e84118;
     color: white;
-    padding: 10px 20px;
-    border-radius: 5px;
+    padding: 12px 24px;
+    border-radius: 6px;
     margin-top: 20px;
+    font-weight: bold;
     cursor: pointer;
     border: none;
-    transition: background-color 0.2s;
 }
 .message-box button:hover {
-    background-color: #c0392b;
+    background-color: #c23616;
 }
 
-.monster-text-player1 { color: #fdebd0; text-shadow: 1px 1px 2px #c27c0e; }
-.monster-text-player2 { color: #d1f2eb; text-shadow: 1px 1px 2px #117a65; }
+/* === Text for monsters on the board === */
+.monster-text-player1 {
+    color: #ffeaa7;
+    text-shadow: 1px 1px 2px #f39c12;
+}
+.monster-text-player2 {
+    color: #a0fefb;
+    text-shadow: 1px 1px 2px #16a085;
+}
 
+/* === Username input === */
 #username-input {
     font-family: 'Press Start 2P', cursive;
     font-size: 0.9rem;
+    background-color: #1e272e;
+    border: 2px solid #00fff7;
+    color: white;
+    padding: 0.5rem;
+    border-radius: 6px;
+    margin-top: 0.5rem;
 }
 #username-input::placeholder {
     color: #95a5a6;
 }
 
-
+/* === Responsive adjustments === */
 @media (max-width: 768px) {
     .game-board {
         width: 95vmin;
@@ -211,19 +243,6 @@ body {
         margin-bottom: 8px;
         width: 100%;
     }
-    .controls-container > .flex {
-        width: 100%;
-        flex-direction: column;
-    }
-     .controls-container > .flex > .monster-btn {
-         margin-left: 0;
-         margin-right: 0;
-         margin-bottom: 8px;
-    }
-    .controls-container > .flex > .monster-btn:last-child {
-        margin-bottom: 0;
-    }
-
     .player-info-container {
         flex-direction: column;
         gap: 1rem;
@@ -233,16 +252,13 @@ body {
         text-align: center;
     }
     .page-title {
-        font-size: 2.5rem;
-    }
-    #menu-view .text-2xl {
-        font-size: 1.8rem;
+        font-size: 2.3rem;
     }
 }
 
 @media (max-width: 480px) {
     .page-title {
-        font-size: 2rem;
+        font-size: 1.8rem;
     }
     .cell {
         font-size: clamp(1rem, 3vmin, 1.5rem);
@@ -251,7 +267,7 @@ body {
         padding: 8px 12px;
         font-size: 0.7rem;
     }
-     #username-input {
+    #username-input {
         font-size: 0.8rem;
     }
     .game-log {
@@ -266,10 +282,6 @@ body {
     }
 }
 
-.log-success {
-    color: #2ecc71; 
-}
-
-.log-error {
-    color: #e74c3c; 
-}
+/* === Log Colors === */
+.log-success { color: #2ecc71; }
+.log-error { color: #e74c3c; }
