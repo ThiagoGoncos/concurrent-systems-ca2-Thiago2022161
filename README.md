@@ -68,3 +68,17 @@ Student Number: 2022161
 ---s
 
 > Created as part of the **Concurrent Systems** module (CA2 Assignment). All AI-assisted parts are clearly labeled and follow academic guidelines.
+
+## Author 
+
+This project was developed by **Thiago Goncalves da Costa** as part of the **Bachelor of Science in Computing and Information Technology** at **CCT College Dublin**.
+
+During my studies, I used the institutional GitHub account associated with my student email:
+
+2022161@student.cct.ie
+
+Since institutional accounts and student emails may be deactivated after graduation, this repository was migrated to my personal GitHub account:
+
+https://github.com/ThiagoGoncos
+
+This ensures long-term preservation of the project, commit history, and academic work completed during the degree program.
